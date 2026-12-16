@@ -1,0 +1,9 @@
+{
+  "name": "sundan-local",
+  "description": "Optional browser-logic tests. The PHP application needs no Node.js build.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/budget.test.mjs"
+  }
+}

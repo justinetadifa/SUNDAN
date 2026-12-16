@@ -1,0 +1,7 @@
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^(app|database|docs|tests|tools)(/|$) - [F,L,NC]
+</IfModule>
+<FilesMatch "(^\.|\.(md|sql|log|py|bat|json)$)">
+Require all denied
+</FilesMatch>

@@ -1,0 +1,68 @@
+/* SUNDAN | Coastal palette
+   Import once. Use the role names in components so a palette change
+   reaches the booking screens, character badges and map together. */
+
+:root {
+  --sundan-ink: #102C3A;
+  --sundan-teal: #006D68;
+  --sundan-sunset: #FF7847;
+  --sundan-sea-glass: #A9E7DC;
+  --sundan-shell: #FFF9EF;
+
+  /* Reading and booking */
+  --sundan-page: var(--sundan-shell);
+  --sundan-text: var(--sundan-ink);
+  --sundan-link: var(--sundan-teal);
+  --sundan-action: var(--sundan-teal);
+  --sundan-on-action: var(--sundan-shell);
+  --sundan-action-hover: var(--sundan-ink);
+  --sundan-selection: var(--sundan-sea-glass);
+  --sundan-on-selection: var(--sundan-ink);
+
+  /* Trip replay */
+  --sundan-traveler: var(--sundan-sunset);
+  --sundan-creator: var(--sundan-teal);
+  --sundan-water: var(--sundan-sea-glass);
+  --sundan-land: var(--sundan-shell);
+  --sundan-route: var(--sundan-sunset);
+  --sundan-route-outline: var(--sundan-ink);
+  --sundan-pin: var(--sundan-teal);
+  --sundan-pin-label: var(--sundan-shell);
+  --sundan-active-pin: var(--sundan-sunset);
+  --sundan-active-pin-label: var(--sundan-ink);
+}
+
+/* Optional classes. Keep the orange route outlined against land and water.
+   For a WebGL map, resolve the variables in JavaScript before styling layers.
+   Example: getComputedStyle(document.documentElement)
+              .getPropertyValue('--sundan-route').trim()
+   Draw a wider outline beneath the route, with rounded ends and joins. */
+
+.sundan-book {
+  background-color: var(--sundan-action);
+  color: var(--sundan-on-action);
+}
+
+.sundan-book:hover {
+  background-color: var(--sundan-action-hover);
+}
+
+.sundan-pin {
+  background-color: var(--sundan-pin);
+  color: var(--sundan-pin-label);
+  border: 2px solid var(--sundan-shell);
+}
+
+.sundan-pin[aria-current="step"] {
+  background-color: var(--sundan-active-pin);
+  color: var(--sundan-active-pin-label);
+  border-color: var(--sundan-route-outline);
+  font-weight: 700;
+}
+
+.sundan-book:focus-visible,
+.sundan-pin:focus-visible {
+  outline: 3px solid var(--sundan-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--sundan-shell);
+}
