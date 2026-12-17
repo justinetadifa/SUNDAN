@@ -334,14 +334,22 @@
     { lng: 120.32380, lat: 16.61420, radiusM: 64, count: 16, palms: 0.22 },
     // Poro Point western headland coconut grove
     { lng: 120.28950, lat: 16.61520, radiusM: 80, count: 18, palms: 0.62 },
-    // San Juan · Urbiztondo beachfront coconut palm belts & coastal gardens
-    { lng: 120.32055, lat: 16.65675, radiusM: 38, count: 12, palms: 0.84 },
-    { lng: 120.32125, lat: 16.65815, radiusM: 42, count: 14, palms: 0.85 },
-    { lng: 120.32205, lat: 16.65985, radiusM: 46, count: 15, palms: 0.82 },
-    { lng: 120.32335, lat: 16.66155, radiusM: 48, count: 16, palms: 0.82 },
-    { lng: 120.32475, lat: 16.66225, radiusM: 46, count: 15, palms: 0.80 },
-    { lng: 120.32640, lat: 16.66290, radiusM: 56, count: 14, palms: 0.75 },
-    { lng: 120.32420, lat: 16.65840, radiusM: 68, count: 16, palms: 0.48 },
+    // San Juan · Urbiztondo beachfront coconut palm belts, coastal gardens & lush eastern foothills
+    { lng: 120.32045, lat: 16.65655, radiusM: 34, count: 11, palms: 0.86 },
+    { lng: 120.32120, lat: 16.65795, radiusM: 38, count: 13, palms: 0.86 },
+    { lng: 120.32200, lat: 16.65965, radiusM: 42, count: 14, palms: 0.84 },
+    { lng: 120.32325, lat: 16.66155, radiusM: 46, count: 16, palms: 0.84 },
+    { lng: 120.32475, lat: 16.66235, radiusM: 48, count: 16, palms: 0.82 },
+    { lng: 120.32645, lat: 16.66310, radiusM: 58, count: 16, palms: 0.76 },
+    // East Urbiztondo lush tropical foothills & palm-lined garden hillsides (east of MacArthur Hwy)
+    { lng: 120.32310, lat: 16.65620, radiusM: 64, count: 22, palms: 0.56 },
+    { lng: 120.32445, lat: 16.65755, radiusM: 76, count: 28, palms: 0.50 },
+    { lng: 120.32565, lat: 16.65910, radiusM: 86, count: 30, palms: 0.44 },
+    { lng: 120.32495, lat: 16.66065, radiusM: 70, count: 24, palms: 0.52 },
+    { lng: 120.32740, lat: 16.65790, radiusM: 92, count: 28, palms: 0.40 },
+    { lng: 120.32820, lat: 16.66080, radiusM: 88, count: 26, palms: 0.42 },
+    { lng: 120.32230, lat: 16.65445, radiusM: 68, count: 22, palms: 0.55 },
+    { lng: 120.32680, lat: 16.66480, radiusM: 72, count: 20, palms: 0.62 },
     // San Juan Poblacion / Town Plaza tropical trees
     { lng: 120.34060, lat: 16.67140, radiusM: 64, count: 16, palms: 0.42 }
   ];
@@ -1027,11 +1035,37 @@
         return false;
       };
 
-      // Keep modernized City Fountain promenade & City Plaza Civic Court clear of random trees
+      // Keep modernized City Fountain promenade, City Plaza & sculpted San Juan landmarks clear of random trees
       const plazaClearZones = [
         [...toENU(120.317092, 16.616290), 25.0], // San Fernando City Fountain & curved amphitheater
         [...toENU(120.317080, 16.615800), 22.0]  // City Plaza Civic Auditorium Court
       ];
+      if (Array.isArray(global.VERIFIED_LANDMARKS)) {
+        for (const lm of global.VERIFIED_LANDMARKS) {
+          if (lm && typeof lm.id === 'string' && lm.id.startsWith('sj-')) {
+            plazaClearZones.push([...toENU(lm.lng, lm.lat), Math.max(12, (lm.excludeRadiusM || 14) * 0.92)]);
+          }
+        }
+      }
+      // Exact Urbiztondo coastline guard so coastal palms never spawn out in the sea
+      const SJ_COAST_GUARD = [
+        [16.6540, 120.31790], [16.6552, 120.31840], [16.6562, 120.31875], [16.6572, 120.31950],
+        [16.6576, 120.32048], [16.6581, 120.32096], [16.6588, 120.32146], [16.6596, 120.32176],
+        [16.6606, 120.32176], [16.6615, 120.32208], [16.6621, 120.32270], [16.6626, 120.32395],
+        [16.6634, 120.32505], [16.6648, 120.32680]
+      ];
+      const isInSanJuanSea = (lng, lat) => {
+        if (lat < 16.6540 || lat > 16.6648 || lng > 120.3275) return false;
+        for (let k = 0; k < SJ_COAST_GUARD.length - 1; k++) {
+          const [y0, x0] = SJ_COAST_GUARD[k];
+          const [y1, x1] = SJ_COAST_GUARD[k + 1];
+          if (lat >= y0 && lat <= y1) {
+            const t = (lat - y0) / (y1 - y0 || 1e-9);
+            return lng < (x0 + (x1 - x0) * t);
+          }
+        }
+        return false;
+      };
       const isInClearZone = (tx, ty) => {
         for (let z = 0; z < plazaClearZones.length; z++) {
           const [zx, zy, zr] = plazaClearZones[z];
@@ -1052,12 +1086,15 @@
           const dist = Math.sqrt(fRand()) * g.radiusM;
           const tx = gx + Math.cos(ang) * dist;
           const ty = gy + Math.sin(ang) * dist;
+          const tLng = originLng + tx / mPerDegLng;
+          const tLat = originLat + ty / mPerDegLat;
+          if (isInSanJuanSea(tLng, tLat)) continue;
           if (isNearRoad(tx, ty, 13.5)) continue;
           if (isInClearZone(tx, ty)) continue;
           // Never plant a tree inside (or brushing) a mapped OSM building footprint
           if (foliageObstacleTest) {
             let blocked = false;
-            try { blocked = Boolean(foliageObstacleTest(originLng + tx / mPerDegLng, originLat + ty / mPerDegLat)); } catch (_) { blocked = false; }
+            try { blocked = Boolean(foliageObstacleTest(tLng, tLat)); } catch (_) { blocked = false; }
             if (blocked) { lastStats.foliageBuildingSkips = (lastStats.foliageBuildingSkips || 0) + 1; continue; }
           }
 
@@ -1822,49 +1859,104 @@
             }
           }
 
-          // 2C. Animated Urbiztondo Surf-Break Waves & Warm Evening Surf-Town String-Light Glow (z >= 14.8)
-          if (zoom >= 14.8) {
-            const surfSpots = [
-              [120.31985, 16.65745, 22, 0.0],
-              [120.32045, 16.65840, 26, 1.4],
-              [120.32110, 16.65945, 24, 2.7],
-              [120.32225, 16.66105, 26, 4.0],
-              [120.32345, 16.66235, 24, 5.1]
+          // 2C. Animated Urbiztondo Multi-Row Surf Swells, 3D Surfers & Warm Surf-Town String-Light Glow (z >= 14.4)
+          if (zoom >= 14.4) {
+            // Verified offshore surf-break lines hugging the exact Urbiztondo coastline (ux, uy along shore; nx, ny shoreward)
+            const surfLines = [
+              [120.31935, 16.65780, 26, 0.00, 0.56, 0.83],
+              [120.31990, 16.65845, 30, 0.24, 0.52, 0.85],
+              [120.32045, 16.65915, 28, 0.48, 0.42, 0.91],
+              [120.32095, 16.65995, 28, 0.72, 0.20, 0.98],
+              [120.32125, 16.66095, 26, 0.16, 0.28, 0.96],
+              [120.32205, 16.66205, 28, 0.58, 0.62, 0.78],
+              [120.32315, 16.66275, 26, 0.84, 0.78, 0.63]
             ];
-            for (const [wlng, wlat, span, phase] of surfSpots) {
+            const swellCol = nightOn ? [0.16, 0.34, 0.50] : [0.34, 0.76, 0.86];
+            const crestCol = nightOn ? [0.42, 0.62, 0.78] : [0.94, 0.99, 1.00];
+            for (const [wlng, wlat, span, phase, ux, uy] of surfLines) {
               const [wx0, wy0] = toENU(wlng, wlat);
-              if (wx0 < minEx - 40 || wx0 > maxEx + 40 || wy0 < minEy - 40 || wy0 > maxEy + 40) continue;
-              const cycle = ((simTime * 0.42 + phase) % 1 + 1) % 1;
-              // Swell rolls gently shoreward (+east/southeast) and dissolves into bright whitewater foam
-              const slide = (cycle - 0.5) * 14.0;
-              const wx = wx0 + slide * 0.82;
-              const wy = wy0 - slide * 0.52;
-              const fade = Math.sin(cycle * Math.PI);
-              const foamAlpha = fade * (0.58 - nightFactor * 0.25);
-              if (foamAlpha > 0.04) {
-                const ux = 0.54, uy = 0.84;
-                pushOrientedBox(wx, wy, 0.06, 0.20 + fade * 0.18, span * 0.48, 0.95 + fade * 0.65, ux, uy, [0.92, 0.98, 1.0], [0.97, 1.0, 1.0]);
-                pushGlowDisc(wx, wy, 0.14, span * 0.42, 0.66, 0.94, 0.98, foamAlpha * 0.42);
+              if (wx0 < minEx - 60 || wx0 > maxEx + 60 || wy0 < minEy - 60 || wy0 > maxEy + 60) continue;
+              const nx = uy, ny = -ux; // shoreward vector (+east / +southeast)
+              // Two staggered wave sets rolling gently shoreward
+              for (let row = 0; row < 2; row++) {
+                const cycle = ((simTime * 0.28 + phase + row * 0.5) % 1 + 1) % 1;
+                const slide = (cycle - 0.5) * 28.0;
+                const wx = wx0 + nx * slide;
+                const wy = wy0 + ny * slide;
+                const fade = Math.sin(cycle * Math.PI);
+                if (fade < 0.08) continue;
+                const swellH = 0.26 + fade * 0.32;
+                // Curved turquoise swell lip + crisp whitewater curling foam crest
+                pushOrientedBox(wx - nx * 1.1, wy - ny * 1.1, 0.04, swellH * 0.78, span * 0.46, 1.45, ux, uy, swellCol, crestCol);
+                pushOrientedBox(wx, wy, 0.08, swellH, span * 0.42, 0.72 + fade * 0.55, ux, uy, crestCol, [0.98, 1.0, 1.0]);
+                pushGlowDisc(wx + nx * 0.6, wy + ny * 0.6, 0.14, span * 0.38, 0.70, 0.95, 0.99, fade * (nightOn ? 0.18 : 0.44));
               }
             }
-            // Warm bohemian string-light & café patio glow across Urbiztondo hangouts at Golden Hour & Night
-            const hangGlow = Math.max(nightFactor, lightingWarmth * 0.55);
+
+            // Miniature 3D Surfers riding colorful longboards on the Urbiztondo point break!
+            if (zoom >= 15.6) {
+              const surfers = [
+                [120.31985, 16.65795, 0.00, [0.98, 0.46, 0.26], [0.12, 0.20, 0.30]],
+                [120.32028, 16.65848, 0.35, [0.95, 0.78, 0.24], [0.06, 0.48, 0.46]],
+                [120.32075, 16.65912, 0.68, [0.96, 0.97, 0.98], [0.84, 0.26, 0.24]],
+                [120.32108, 16.66010, 0.18, [0.46, 0.86, 0.82], [0.18, 0.24, 0.36]],
+                [120.32195, 16.66175, 0.52, [0.96, 0.54, 0.32], [0.14, 0.44, 0.64]]
+              ];
+              for (const [slng, slat, ph, boardCol, rashCol] of surfers) {
+                const [sx0, sy0] = toENU(slng, slat);
+                if (sx0 < minEx - 30 || sx0 > maxEx + 30 || sy0 < minEy - 30 || sy0 > maxEy + 30) continue;
+                const cyc = ((simTime * 0.28 + ph) % 1 + 1) % 1;
+                const riding = cyc < 0.65;
+                const rideP = riding ? (cyc / 0.65) : ((cyc - 0.65) / 0.35);
+                // Glide shoreward with gentle carving weave while riding, then paddle smoothly back out
+                const adv = riding ? (-10.0 + rideP * 22.0) : (12.0 - rideP * 22.0);
+                const carve = riding ? Math.sin(rideP * Math.PI * 2.5) * 3.8 : 0.0;
+                const sx = sx0 + adv * 0.82 + carve * 0.48;
+                const sy = sy0 - adv * 0.54 + carve * 0.84;
+                const dirX = riding ? (0.82 + Math.cos(rideP * Math.PI * 2.5) * 0.34) : -0.82;
+                const dirY = riding ? (-0.54 + Math.cos(rideP * Math.PI * 2.5) * 0.42) : 0.54;
+                const dl = Math.hypot(dirX, dirY) || 1;
+                const ux = dirX / dl, uy = dirY / dl;
+                // Sleek colorful longboard (2.8 m)
+                pushOrientedBox(sx, sy, 0.14, 0.34, 1.45, 0.38, ux, uy, boardCol, boardCol);
+                if (riding) {
+                  // Articulated crouching surfer silhouette carving the swell
+                  pushOrientedBox(sx, sy, 0.34, 1.05, 0.22, 0.24, ux, uy, [0.16, 0.20, 0.26], [0.16, 0.20, 0.26]);
+                  pushOrientedBox(sx, sy, 1.05, 1.58, 0.24, 0.28, ux, uy, rashCol, rashCol);
+                  pushOrientedBox(sx, sy, 1.58, 1.92, 0.18, 0.18, ux, uy, [0.88, 0.72, 0.58], [0.16, 0.14, 0.14]);
+                  // Sparkling tail foam spray behind the carving longboard
+                  pushGlowDisc(sx - ux * 1.8, sy - uy * 1.8, 0.18, 1.85, 0.94, 0.99, 1.0, nightOn ? 0.24 : 0.62);
+                } else {
+                  // Paddling back out lying on the board
+                  pushOrientedBox(sx, sy, 0.34, 0.62, 0.62, 0.24, ux, uy, rashCol, [0.88, 0.72, 0.58]);
+                }
+              }
+            }
+
+            // Warm bohemian string-light, arch uplight & café patio glow across all Urbiztondo hangouts at Golden Hour & Night
+            const hangGlow = Math.max(nightFactor, lightingWarmth * 0.58);
             if (hangGlow > 0.12) {
               const glowSpots = [
-                [120.324555, 16.661986, 13.5, 1.00, 0.68, 0.30], // Flotsam & Jetsam sunset courtyard
-                [120.322182, 16.659040, 12.5, 1.00, 0.72, 0.34], // Beach Bum Food Park string lights
-                [120.322399, 16.659647, 9.5,  1.00, 0.76, 0.38], // El Union Coffee warm porch
-                [120.321544, 16.657902, 13.0, 0.28, 0.86, 0.92], // Kahuna Resort illuminated turquoise pool
-                [120.320715, 16.656141, 10.5, 1.00, 0.58, 0.28], // Surf Shack wood-fired pizza & live stage
-                [120.323797, 16.662071, 9.5,  1.00, 0.80, 0.46], // Clean Beach Coffee deck glow
-                [120.321519, 16.656959, 8.5,  1.00, 0.64, 0.30], // Olas Banditos cantina
-                [120.320233, 16.657014, 11.0, 1.00, 0.74, 0.40]  // San Juan Surf Resort deck
+                [120.324555, 16.661986, 14.5, 1.00, 0.66, 0.28], // Flotsam & Jetsam sunset courtyard
+                [120.322182, 16.659040, 13.0, 1.00, 0.72, 0.34], // Beach Bum Food Park string lights
+                [120.322399, 16.659647, 10.0, 1.00, 0.76, 0.38], // El Union Coffee warm porch
+                [120.321544, 16.657902, 14.0, 0.24, 0.88, 0.94], // Kahuna Resort illuminated turquoise pool
+                [120.320715, 16.656141, 11.0, 1.00, 0.56, 0.26], // Surf Shack wood-fired pizza & live stage
+                [120.323797, 16.662071, 10.0, 1.00, 0.80, 0.46], // Clean Beach Coffee deck glow
+                [120.321519, 16.656959, 9.0,  1.00, 0.64, 0.30], // Olas Banditos cantina
+                [120.320233, 16.657014, 11.5, 1.00, 0.74, 0.40], // San Juan Surf Resort deck
+                [120.321880, 16.660220, 13.0, 1.00, 0.70, 0.32], // Kabsat beachfront rattan deck
+                [120.323150, 16.658550, 10.5, 1.00, 0.78, 0.44], // Masa Bakehouse garden lights
+                [120.322550, 16.661450, 11.5, 1.00, 0.72, 0.38], // Sebay Surf Central lawn lights
+                [120.321613, 16.656572, 10.0, 0.98, 0.64, 0.32], // Vessel Hostel rooftop pergola
+                [120.321280, 16.656640, 11.0, 0.30, 0.90, 0.84], // Urbiztondo Gateway Arch coastal uplights
+                [120.321680, 16.658960, 11.5, 1.00, 0.74, 0.36]  // Urbiztondo Beach sunset cabanas
               ];
               for (const [glng, glat, rad, r, g, b] of glowSpots) {
                 const [gx, gy] = toENU(glng, glat);
                 if (gx < minEx || gx > maxEx || gy < minEy || gy > maxEy) continue;
                 const twinkle = 0.88 + 0.12 * Math.sin(simTime * 2.4 + gx * 0.13);
-                pushGlowDisc(gx, gy, 1.2, rad, r, g, b, 0.58 * hangGlow * twinkle);
+                pushGlowDisc(gx, gy, 1.2, rad, r, g, b, 0.60 * hangGlow * twinkle);
               }
             }
           }

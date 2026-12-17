@@ -32,7 +32,7 @@ function loadEngine() {
         document.head.append(css);
       }
       await loadScript('assets/vendor/maplibre-gl.js');
-      // Load offline OpenMapTiles vector tiles + WebGL 3D architectural buildings, landmarks, San Juan spots & living simulation
+      // Offline OpenMapTiles vector tiles + custom WebGL 3D buildings, landmarks, San Juan icons & living simulation
       await loadScript('assets/map-engine/map-data.js');
       await loadScript('assets/map-engine/city-buildings.js');
       await loadScript('assets/map-engine/landmarks.js');
@@ -110,13 +110,90 @@ function makeOrganicPatch(lng, lat, rxDeg, ryDeg, rotRad, phase, lobes = 24) {
 
 const fc = (features) => ({ type: 'FeatureCollection', features });
 
-// Soft coastal green relief contours beneath real OSM urban blocks, beaches, sea & roads (San Juan + San Fernando)
+// Smooth quadratic Bezier arc helper so back-and-forth itinerary legs flow gracefully without harsh overlaps
+function buildCurvedSegment(p0, p1, legIdx = 0, steps = 14) {
+  const dx = p1[0] - p0[0];
+  const dy = p1[1] - p0[1];
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1e-6) return [p0, p1];
+  const curveSign = legIdx % 2 === 0 ? 1 : -1;
+  const bend = Math.min(dist * 0.14, 0.00048) * curveSign;
+  const mx = (p0[0] + p1[0]) * 0.5 - (dy / dist) * bend;
+  const my = (p0[1] + p1[1]) * 0.5 + (dx / dist) * bend;
+  const coords = [];
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps;
+    const it = 1 - t;
+    coords.push([
+      it * it * p0[0] + 2 * it * t * mx + t * t * p1[0],
+      it * it * p0[1] + 2 * it * t * my + t * t * p1[1],
+    ]);
+  }
+  return coords;
+}
+
+function buildCurvedPath(pts) {
+  if (!pts || pts.length < 2) return fc([]);
+  const all = [];
+  for (let k = 0; k < pts.length - 1; k++) {
+    const seg = buildCurvedSegment(pts[k], pts[k + 1], k, 12);
+    if (k > 0) seg.shift();
+    all.push(...seg);
+  }
+  return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: all } };
+}
+
+// Verified Urbiztondo coastline polyline for 3-tier coastal bathymetry & sunlit reef shelf
+const URBIZTONDO_COAST = [
+  [120.326686, 16.664755], [120.325672, 16.663922], [120.324899, 16.663339], [120.324333, 16.662860],
+  [120.323829, 16.662558], [120.323163, 16.662422], [120.322697, 16.662194], [120.322256, 16.661841],
+  [120.321975, 16.661481], [120.321767, 16.661080], [120.321671, 16.660728], [120.321637, 16.660384],
+  [120.321634, 16.659876], [120.321638, 16.659586], [120.321622, 16.659307], [120.321503, 16.659019],
+  [120.321340, 16.658803], [120.321037, 16.658435], [120.320841, 16.658079], [120.320717, 16.657902],
+  [120.320399, 16.657584], [120.320150, 16.657503], [120.319896, 16.657456], [120.319498, 16.657699],
+  [120.319369, 16.657246], [120.319124, 16.656896], [120.318871, 16.656650], [120.318654, 16.656218],
+  [120.318562, 16.655663], [120.318303, 16.655163], [120.318036, 16.654587], [120.317778, 16.654029],
+];
+
+const coastalBathymetryGeoJSON = fc([
+  // Broad turquoise shallow reef shelf extending ~135m offshore from Urbiztondo surf line
+  {
+    type: 'Feature',
+    properties: { band: 'reef' },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        ...URBIZTONDO_COAST,
+        ...[...URBIZTONDO_COAST].reverse().map(([lng, lat]) => [lng - 0.00145, lat + 0.00048]),
+        URBIZTONDO_COAST[0],
+      ]],
+    },
+  },
+  // Inner glowing crystal swash & surf-break lagoon ribbon (~55m offshore)
+  {
+    type: 'Feature',
+    properties: { band: 'swash' },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        ...URBIZTONDO_COAST,
+        ...[...URBIZTONDO_COAST].reverse().map(([lng, lat]) => [lng - 0.00056, lat + 0.00018]),
+        URBIZTONDO_COAST[0],
+      ]],
+    },
+  },
+]);
+
+// Soft organic green coastal hills, botanical meadows & terraced San Juan foothills (eliminates blank east beige!)
 const botanicalMeadowsGeoJSON = fc([
-  // San Juan · Urbiztondo & Poblacion coastal hills and greenbelts
-  makeOrganicPatch(120.3268, 16.6584, 0.0046, 0.0034, 0.25, 0.7),
-  makeOrganicPatch(120.3324, 16.6645, 0.0058, 0.0040, -0.20, 1.5),
-  makeOrganicPatch(120.3418, 16.6708, 0.0052, 0.0036, 0.32, 2.2),
-  makeOrganicPatch(120.3248, 16.6524, 0.0044, 0.0030, -0.35, 0.9),
+  // Lush San Juan · Urbiztondo inland foothills & palm gardens (east of MacArthur Highway)
+  makeOrganicPatch(120.3248, 16.6564, 0.0038, 0.0030, 0.28, 0.4),
+  makeOrganicPatch(120.3266, 16.6588, 0.0048, 0.0036, 0.22, 0.9),
+  makeOrganicPatch(120.3282, 16.6616, 0.0050, 0.0036, -0.18, 1.7),
+  makeOrganicPatch(120.3324, 16.6648, 0.0060, 0.0042, -0.20, 1.5),
+  makeOrganicPatch(120.3418, 16.6708, 0.0054, 0.0038, 0.32, 2.2),
+  makeOrganicPatch(120.3238, 16.6528, 0.0046, 0.0032, -0.35, 0.9),
+  makeOrganicPatch(120.3302, 16.6558, 0.0056, 0.0040, 0.14, 2.5),
   // San Fernando valley meadows, Pagoda/Capitol Hill & Poro Point bluffs
   makeOrganicPatch(120.3218, 16.6298, 0.0046, 0.0028, 0.35, 0.4),
   makeOrganicPatch(120.3274, 16.6258, 0.0052, 0.0036, -0.45, 1.2),
@@ -128,8 +205,13 @@ const botanicalMeadowsGeoJSON = fc([
 ]);
 
 const botanicalWoodlandsGeoJSON = fc([
-  makeOrganicPatch(120.3282, 16.6578, 0.0022, 0.0017, 0.35, 1.1),
+  // Richer San Juan hillside tropical groves east of Urbiztondo
+  makeOrganicPatch(120.3254, 16.6574, 0.0020, 0.0016, 0.32, 0.8),
+  makeOrganicPatch(120.3276, 16.6596, 0.0025, 0.0019, -0.22, 1.4),
+  makeOrganicPatch(120.3292, 16.6626, 0.0026, 0.0020, 0.28, 2.3),
   makeOrganicPatch(120.3342, 16.6638, 0.0028, 0.0021, -0.28, 2.0),
+  makeOrganicPatch(120.3248, 16.6540, 0.0022, 0.0016, -0.30, 0.5),
+  // San Fernando woodlands
   makeOrganicPatch(120.3193, 16.6144, 0.0018, 0.0021, -0.25, 1.6),
   makeOrganicPatch(120.3182, 16.6215, 0.0017, 0.0014, 0.12, 0.7),
   makeOrganicPatch(120.3266, 16.6264, 0.0026, 0.0019, -0.35, 2.1),
@@ -139,11 +221,9 @@ const botanicalWoodlandsGeoJSON = fc([
 // Crisp zebra crosswalks at Urbiztondo Surf Town + Downtown San Fernando crossings
 const crosswalksGeoJSON = fc(
   [
-    // Urbiztondo Surf Town MacArthur Hwy crossings
     [[120.32122, 16.65661], [120.32134, 16.65654]],
     [[120.32255, 16.65947], [120.32268, 16.65944]],
     [[120.32356, 16.66134], [120.32366, 16.66143]],
-    // San Fernando Downtown (City Hall / City Fountain / Plaza)
     [[120.31681, 16.61658], [120.31691, 16.61655]],
     [[120.31684, 16.61676], [120.31694, 16.61673]],
     [[120.31696, 16.61660], [120.31699, 16.61670]],
@@ -178,6 +258,7 @@ function makeLandmarkPointsGeoJSON() {
         name: lm.name,
         shortName: lm.shortName,
         category: lm.category,
+        sundanCategory: lm.sundanCategory || 'beach',
         isSanJuan: lm.id.startsWith('sj-'),
       },
     })),
@@ -190,12 +271,12 @@ function buildAtlasStyle(route, done, leg) {
     glyphs: 'atlas://font/{fontstack}/{range}.pbf',
     light: { anchor: 'map', color: '#fffef9', position: [1.45, 58, 42], intensity: 0.48 },
     sky: {
-      'sky-color': '#87bed9',
-      'sky-horizon-blend': 0.58,
-      'horizon-color': '#edf2ee',
-      'horizon-fog-blend': 0.62,
-      'fog-color': '#e8ece6',
-      'fog-ground-blend': 0.78,
+      'sky-color': '#7fb9d8',
+      'sky-horizon-blend': 0.56,
+      'horizon-color': '#eef4f1',
+      'horizon-fog-blend': 0.60,
+      'fog-color': '#e9ede7',
+      'fog-ground-blend': 0.76,
     },
     sources: {
       base: {
@@ -212,6 +293,7 @@ function buildAtlasStyle(route, done, leg) {
       },
       botanicalMeadows: { type: 'geojson', data: botanicalMeadowsGeoJSON },
       botanicalWoodlands: { type: 'geojson', data: botanicalWoodlandsGeoJSON },
+      coastalBathymetry: { type: 'geojson', data: coastalBathymetryGeoJSON },
       crosswalks: { type: 'geojson', data: crosswalksGeoJSON },
       landmarkPoints: { type: 'geojson', data: makeLandmarkPointsGeoJSON() },
       route: { type: 'geojson', data: route },
@@ -219,7 +301,7 @@ function buildAtlasStyle(route, done, leg) {
       leg: { type: 'geojson', data: leg },
     },
     layers: [
-      // Warm travertine architectural maquette base (matching sfcelerate-bizstart)
+      // Warm travertine architectural maquette base
       { id: 'land', type: 'background', paint: { 'background-color': '#e6e4dd' } },
 
       // Optional Satellite 3D Hybrid imagery (off by default -> 100% offline until toggled!)
@@ -231,39 +313,53 @@ function buildAtlasStyle(route, done, leg) {
         paint: { 'raster-opacity': 1.0, 'raster-fade-duration': 220, 'raster-saturation': -0.04, 'raster-contrast': 0.05 },
       },
 
-      // Soft organic green coastal hills & woodlands
-      { id: 'botanical-meadows', type: 'fill', source: 'botanicalMeadows', paint: { 'fill-color': '#cad7b8', 'fill-opacity': 0.42 } },
-      { id: 'botanical-woodlands', type: 'fill', source: 'botanicalWoodlands', paint: { 'fill-color': '#9eb88c', 'fill-opacity': 0.40 } },
+      // Soft organic green coastal hills, botanical meadows & woodlands
+      { id: 'botanical-meadows', type: 'fill', source: 'botanicalMeadows', paint: { 'fill-color': '#c7d8b4', 'fill-opacity': 0.56 } },
+      { id: 'botanical-woodlands', type: 'fill', source: 'botanicalWoodlands', paint: { 'fill-color': '#97b785', 'fill-opacity': 0.52 } },
 
       // Real OSM landcover & urban blocks
       baseLayer('farmland', 'fill', 'landcover', { 'fill-color': '#c8d6b2', 'fill-opacity': 0.72 }, { filter: ['==', ['get', 'class'], 'farmland'] }),
       baseLayer('woods', 'fill', 'landcover', { 'fill-color': '#95b384', 'fill-opacity': 0.82 }, { filter: ['==', ['get', 'class'], 'wood'] }),
       baseLayer('civic-greens', 'fill', 'landuse', { 'fill-color': '#bacaa7', 'fill-opacity': 0.56 }, { filter: ['in', ['get', 'class'], ['literal', ['cemetery', 'military']]] }),
-      baseLayer('urban-commercial', 'fill', 'landuse', { 'fill-color': '#f2f0e9', 'fill-outline-color': '#dbd8ce', 'fill-opacity': 0.92 }, { filter: ['in', ['get', 'class'], ['literal', ['commercial', 'retail', 'industrial', 'residential', 'bus_station', 'garages']]] }),
+      baseLayer('urban-commercial', 'fill', 'landuse', { 'fill-color': '#f2f0e9', 'fill-outline-color': '#dbd8ce', 'fill-opacity': 0.90 }, { filter: ['in', ['get', 'class'], ['literal', ['commercial', 'retail', 'industrial', 'residential', 'bus_station', 'garages']]] }),
       baseLayer('campus-grounds', 'fill', 'landuse', { 'fill-color': '#dde4d5', 'fill-outline-color': '#c4ceb9', 'fill-opacity': 0.84 }, { filter: ['in', ['get', 'class'], ['literal', ['school', 'college', 'university', 'hospital', 'kindergarten']]] }),
-      baseLayer('beaches', 'fill', 'landcover', { 'fill-color': '#f3ead0', 'fill-outline-color': '#dfd2ab', 'fill-opacity': 0.96 }, { filter: ['==', ['get', 'class'], 'sand'] }),
+      baseLayer('beaches', 'fill', 'landcover', { 'fill-color': '#f5ecd3', 'fill-outline-color': '#e1d1a6', 'fill-opacity': 0.98 }, { filter: ['==', ['get', 'class'], 'sand'] }),
       baseLayer('grass-parks', 'fill', 'landcover', { 'fill-color': '#b5cea0', 'fill-outline-color': '#9eb989' }, { filter: ['==', ['get', 'class'], 'grass'] }),
       baseLayer('parks', 'fill', 'park', { 'fill-color': '#a4c18e', 'fill-opacity': 0.88 }),
       baseLayer('pitches', 'fill', 'landuse', { 'fill-color': '#8fb17b', 'fill-outline-color': '#c3d8b2', 'fill-opacity': 0.90 }, { filter: ['in', ['get', 'class'], ['literal', ['pitch', 'playground', 'track']]] }),
 
-      // Architectural marine cerulean-slate sea, shallow shelf, crisp shoreline & rivers
-      baseLayer('sea', 'fill', 'water', { 'fill-color': '#64a4bc' }),
+      // 3-Tier Architectural Coastal Sea: Deep Azure -> Turquoise Reef Shelf -> Crystal Swash -> Crisp Shoreline
+      baseLayer('sea', 'fill', 'water', { 'fill-color': '#569bb6' }),
+      {
+        id: 'sea-reef-shelf',
+        type: 'fill',
+        source: 'coastalBathymetry',
+        filter: ['==', ['get', 'band'], 'reef'],
+        paint: { 'fill-color': '#71bccc', 'fill-opacity': 0.58 },
+      },
+      {
+        id: 'sea-swash-foam',
+        type: 'fill',
+        source: 'coastalBathymetry',
+        filter: ['==', ['get', 'band'], 'swash'],
+        paint: { 'fill-color': '#9ddce2', 'fill-opacity': 0.62 },
+      },
       baseLayer('sea-shallow-rim', 'line', 'water', {
-        'line-color': '#8cc2d3',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.0, 14, 6.2, 17, 12.0],
-        'line-opacity': 0.68,
+        'line-color': '#90cddb',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3.0, 14, 7.0, 17, 14.0],
+        'line-opacity': 0.62,
       }),
       baseLayer('sea-shoreline', 'line', 'water', {
-        'line-color': '#eef6f7',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.4, 15, 2.4, 18, 3.2],
+        'line-color': '#f3fbfc',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.4, 15, 2.5, 18, 3.4],
         'line-opacity': 0.92,
       }),
       baseLayer('rivers', 'line', 'waterway', {
-        'line-color': '#72afc4',
+        'line-color': '#6cb0c7',
         'line-width': ['interpolate', ['exponential', 1.4], ['zoom'], 10, 1.3, 14, 3.6, 17, 8.2],
       }, { layout: { 'line-cap': 'round', 'line-join': 'round' } }),
 
-      // Crisp architectural concrete sidewalks & slate asphalt road hierarchy (exact sfcelerate-bizstart craft!)
+      // Crisp architectural concrete sidewalks & slate asphalt road hierarchy
       baseLayer('roads-sidewalk-minor', 'line', 'transportation', {
         'line-color': '#f4f2eb',
         'line-width': ['interpolate', ['exponential', 1.55], ['zoom'], 13.2, 1.4, 15, ['match', ['get', 'class'], ['service', 'path', 'track'], 2.5, 5.6], 17, ['match', ['get', 'class'], ['service', 'path', 'track'], 5.6, 13.0], 19, ['match', ['get', 'class'], ['service', 'path', 'track'], 12.6, 28.0]],
@@ -342,42 +438,49 @@ function buildAtlasStyle(route, done, leg) {
         'fill-extrusion-vertical-gradient': true,
       }, { minzoom: 12.8, maxzoom: 14.0 }),
 
-      // SUNDAN visit-order itinerary route (dotted = visit order only; active leg highlighted in SUNDAN sunset!)
+      // Curved editorial itinerary route ribbon (subtle dashed order + luminous active coral arc!)
       {
         id: 'order',
         type: 'line',
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#006d68', 'line-width': 3.2, 'line-dasharray': [2, 1.7], 'line-opacity': 0.82 },
+        paint: { 'line-color': '#0b6e68', 'line-width': 2.6, 'line-dasharray': [1.6, 2.3], 'line-opacity': 0.50 },
       },
       {
         id: 'done-path',
         type: 'line',
         source: 'done',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#006d68', 'line-width': 4.4, 'line-opacity': 0.62 },
+        paint: { 'line-color': '#0b8a82', 'line-width': 3.8, 'line-opacity': 0.72 },
+      },
+      {
+        id: 'leg-glow',
+        type: 'line',
+        source: 'leg',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ff7847', 'line-width': 13.0, 'line-blur': 6.0, 'line-opacity': 0.34 },
       },
       {
         id: 'outline',
         type: 'line',
         source: 'leg',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': 8.2, 'line-opacity': 0.96 },
+        paint: { 'line-color': '#ffffff', 'line-width': 7.4, 'line-opacity': 0.96 },
       },
       {
         id: 'trip',
         type: 'line',
         source: 'leg',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ff6a36', 'line-width': 4.8 },
+        paint: { 'line-color': '#ff6a36', 'line-width': 4.4 },
       },
 
-      // Custom WebGL 3D layers (buildings, landmarks, living city) are inserted directly before `water-labels`!
+      // Custom WebGL 3D layers (buildings, landmarks, living city) inserted directly before `water-labels`
       baseLayer('water-labels', 'symbol', 'water_name', {
         'text-color': '#f1fafc',
-        'text-halo-color': '#3a748b',
+        'text-halo-color': '#357189',
         'text-halo-width': 1.4,
-      }, { minzoom: 10, layout: { ...labelLayout('name', 12), 'text-letter-spacing': 0.12 } }),
+      }, { minzoom: 10, layout: { ...labelLayout('name', 12), 'text-letter-spacing': 0.14 } }),
 
       baseLayer('place-labels', 'symbol', 'place', {
         'text-color': '#163858',
@@ -414,13 +517,21 @@ function buildAtlasStyle(route, done, leg) {
         id: 'landmark-dots',
         type: 'circle',
         source: 'landmarkPoints',
-        minzoom: 11,
-        maxzoom: 15.4,
+        minzoom: 11.5,
+        maxzoom: 16.2,
         paint: {
-          'circle-color': ['case', ['==', ['get', 'isSanJuan'], true], '#ff7847', '#fffcf2'],
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3.0, 14.5, 4.4],
+          'circle-color': [
+            'match',
+            ['get', 'sundanCategory'],
+            'surf', '#008c84',
+            'food', '#ff6e3b',
+            'stay', '#2678d0',
+            'ride', '#609124',
+            '#d98218',
+          ],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11.5, 3.2, 15.2, 4.8],
           'circle-stroke-width': 2.0,
-          'circle-stroke-color': ['case', ['==', ['get', 'isSanJuan'], true], '#102c3a', '#1b476e'],
+          'circle-stroke-color': '#ffffff',
         },
       },
 
@@ -428,20 +539,22 @@ function buildAtlasStyle(route, done, leg) {
         id: 'landmark-labels',
         type: 'symbol',
         source: 'landmarkPoints',
-        minzoom: 13.0,
+        minzoom: 13.2,
         layout: {
-          ...labelLayout('shortName', ['interpolate', ['linear'], ['zoom'], 13.0, 10.6, 16.5, 12.6]),
-          'text-variable-anchor': ['bottom', 'top', 'left', 'right'],
-          'text-radial-offset': 1.15,
-          'text-letter-spacing': 0.02,
-          'symbol-sort-key': ['case', ['==', ['get', 'isSanJuan'], true], 0, 5],
+          ...labelLayout('shortName', ['interpolate', ['linear'], ['zoom'], 13.2, 10.5, 16.5, 12.2, 18.0, 13.0]),
+          'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+          'text-radial-offset': 1.35,
+          'text-letter-spacing': 0.015,
+          'symbol-sort-key': ['case', ['==', ['get', 'isSanJuan'], true], 0, 6],
           'text-max-width': 11,
-          'text-padding': 10,
+          'text-padding': 14,
+          'text-allow-overlap': false,
         },
         paint: {
-          'text-color': '#0f1d2e',
-          'text-halo-color': 'rgba(255,255,255,0.97)',
-          'text-halo-width': 2.5,
+          'text-color': '#102536',
+          'text-halo-color': 'rgba(255,255,255,0.96)',
+          'text-halo-width': 2.4,
+          'text-halo-blur': 0.4,
         },
       },
     ],
@@ -464,61 +577,140 @@ function findLandmarkForStop(stop) {
 }
 
 export function mapScreen(t, forPlan) {
-  return `<div class="map-page">
-    <header class="map-nav"><a class="circle" aria-label="Back" href="#${forPlan ? 'plan' : 'trip'}/${t.id}">${i('ArrowLeft')}</a>
-     <div><small>San Juan · La Union 3D</small>
-     ${forPlan ? `<h3>${esc(t.title)}</h3>` : `<select id="choose-route" aria-label="Choose a route">${db.trips.map((v) => `<option value="${v.id}" ${v.id === t.id ? 'selected' : ''}>${esc(v.title)}</option>`).join('')}</select>`}</div>
-     <div class="light-pill" role="group" aria-label="Map lighting">
-       <button type="button" data-light="day" class="on" aria-pressed="true" title="Daylight">${i('Sun', 16)}</button>
-       <button type="button" data-light="golden" aria-pressed="false" title="Golden hour">${i('Sunset', 16)}</button>
-       <button type="button" data-light="night" aria-pressed="false" title="Night mode">${i('Sparkles', 16)}</button>
-     </div>
-    </header>
+  const stopCount = t.stops.length;
+  return `<div class="map-page" id="map-page" data-atmosphere="day">
     <div class="map-space">
-     <div id="map" aria-label="San Juan and La Union 3D map"><div class="loading">Loading 3D La Union…</div></div>
+      <div id="map" aria-label="San Juan and La Union 3D architectural map"><div class="loading">Loading 3D La Union…</div></div>
 
-     <div class="map-floating-top">
-       <div class="jump-wrap">
-         <button type="button" id="jump-spot-btn" class="glass-pill jump-pill" aria-expanded="false" aria-controls="jump-spot-menu">
-           ${i('MapPin', 15)} <span>Spots</span> ${i('ChevronDown', 14)}
-         </button>
-         <div id="jump-spot-menu" class="jump-spot-menu" hidden>
-           <input type="search" id="jump-spot-query" placeholder="Search San Juan & La Union spots…" autocomplete="off">
-           <div id="jump-spot-list" class="jump-spot-list"></div>
-         </div>
-       </div>
-       <div class="area-pills" role="group" aria-label="Quick views">
-         <button type="button" class="glass-pill on" data-area="urbiztondo">Urbiztondo</button>
-         <button type="button" class="glass-pill" data-area="sanjuan">San Juan</button>
-         <button type="button" class="glass-pill" data-area="sanfernando">San Fernando</button>
-         <button type="button" class="glass-pill" id="dimension" aria-pressed="false">Top view</button>
-         <button type="button" class="glass-pill" id="orbit-btn" aria-pressed="false">${i('RotateCcw', 14)} Orbit</button>
-         <button type="button" class="glass-pill" id="sat-btn" aria-pressed="false">${i('Layers3', 14)} Satellite</button>
-       </div>
-     </div>
+      <!-- Floating Full-Bleed Studio Top HUD -->
+      <header class="hud-top">
+        <div class="hud-island hud-brand">
+          <a class="hud-icon-btn" aria-label="Back to trip" href="#${forPlan ? 'plan' : 'trip'}/${t.id}">${i('ArrowLeft', 18)}</a>
+          <div class="hud-trip-meta">
+            <span class="hud-kicker">San Juan · La Union 3D</span>
+            ${
+              forPlan
+                ? `<strong class="hud-trip-title">${esc(t.title)}</strong>`
+                : `<select id="choose-route" class="hud-select" aria-label="Choose a trip route">${db.trips
+                    .map((v) => `<option value="${v.id}" ${v.id === t.id ? 'selected' : ''}>${esc(v.title)}</option>`)
+                    .join('')}</select>`
+            }
+          </div>
+          <div class="hud-sep" aria-hidden="true"></div>
+          <div class="jump-wrap">
+            <button type="button" id="jump-spot-btn" class="hud-pill jump-pill" aria-expanded="false" aria-controls="jump-spot-menu">
+              ${i('MapPin', 14)} <span>Explore</span> <b class="spot-count-badge" id="spot-count-badge">18</b> ${i('ChevronDown', 13)}
+            </button>
+            <div id="jump-spot-menu" class="hud-popover jump-spot-menu" hidden>
+              <div class="jump-search-row">
+                ${i('Search', 15)}
+                <input type="search" id="jump-spot-query" placeholder="Search cafes, surf spots, stays…" autocomplete="off">
+              </div>
+              <div class="jump-cat-pills" id="jump-cat-pills" role="group" aria-label="Filter spots by category">
+                <button type="button" class="jump-cat on" data-jcat="all">All</button>
+                <button type="button" class="jump-cat" data-jcat="surf">Surf & Beach</button>
+                <button type="button" class="jump-cat" data-jcat="food">Food & Café</button>
+                <button type="button" class="jump-cat" data-jcat="stay">Stays</button>
+                <button type="button" class="jump-cat" data-jcat="sf">San Fernando</button>
+              </div>
+              <div id="jump-spot-list" class="jump-spot-list"></div>
+            </div>
+          </div>
+        </div>
 
-     <div class="map-buttons">
-       <button id="zoom-plus" aria-label="Zoom in">${i('Plus', 19)}</button>
-       <button id="zoom-minus" aria-label="Zoom out">${i('Minus', 19)}</button>
-       <button id="turn" aria-label="Rotate map">${i('Compass', 20)}</button>
-       <button id="overview" aria-label="Fit whole route">${i('LocateFixed', 19)}</button>
-     </div>
+        <div class="hud-areas" role="group" aria-label="Quick map views">
+          <button type="button" class="hud-pill on" data-area="urbiztondo">Urbiztondo</button>
+          <button type="button" class="hud-pill" data-area="surfbreak">Surf Break</button>
+          <button type="button" class="hud-pill" data-area="sanjuan">San Juan</button>
+          <button type="button" class="hud-pill" data-area="sanfernando">San Fernando</button>
+        </div>
 
-     <aside id="spot-drawer" class="spot-drawer" hidden aria-live="polite"></aside>
+        <div class="hud-tools">
+          <div class="light-pill" role="group" aria-label="Map atmosphere">
+            <button type="button" data-light="day" class="on" aria-pressed="true" title="Sunlit Day">${i('Sun', 15)}</button>
+            <button type="button" data-light="golden" aria-pressed="false" title="Golden Hour Sunset">${i('Sunset', 15)}</button>
+            <button type="button" data-light="night" aria-pressed="false" title="Elyu Night Glow">${i('Moon', 15)}</button>
+          </div>
+          <button type="button" class="hud-pill tour-pill" id="tour-btn" aria-pressed="false" title="Guided 3D showcase tour of La Union">
+            ${i('Sparkles', 14)} <span>Tour</span>
+          </button>
+          <button type="button" class="hud-pill" id="orbit-btn" aria-pressed="false" title="360-degree camera orbit">
+            ${i('RotateCcw', 14)} <span>Orbit</span>
+          </button>
+          <div class="layers-wrap">
+            <button type="button" class="hud-pill" id="layers-btn" aria-expanded="false" aria-controls="layers-menu" title="Map layers & visual toggles">
+              ${i('Layers3', 14)} <span>Layers</span>
+            </button>
+            <div id="layers-menu" class="hud-popover layers-menu" hidden>
+              <div class="layers-head"><strong>3D Map Layers</strong><small>Customize diorama</small></div>
+              <label class="layer-toggle"><span>${i('Building2', 14)} 3D Buildings</span><input type="checkbox" id="lyr-buildings" checked></label>
+              <label class="layer-toggle"><span>${i('Waves', 14)} Traffic, Waves & Surfers</span><input type="checkbox" id="lyr-living" checked></label>
+              <label class="layer-toggle"><span>${i('Route', 14)} Trip Route & Pins</span><input type="checkbox" id="lyr-route" checked></label>
+              <label class="layer-toggle"><span>${i('MapPin', 14)} Landmark Labels</span><input type="checkbox" id="lyr-labels" checked></label>
+              <label class="layer-toggle"><span>${i('Layers', 14)} Satellite 3D Hybrid</span><input type="checkbox" id="lyr-sat"></label>
+              <div class="layers-legend">
+                <span><i class="lg-dot surf"></i>Surf</span>
+                <span><i class="lg-dot food"></i>Food & Café</span>
+                <span><i class="lg-dot stay"></i>Stay</span>
+                <span><i class="lg-dot beach"></i>Landmark</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
 
-     <div class="map-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · OpenFreeMap · <a href="#about">Info</a></div>
+      <!-- Floating Vertical Camera Capsule (Right Edge) -->
+      <div class="hud-camera" aria-label="Map camera controls">
+        <button id="zoom-plus" aria-label="Zoom in" title="Zoom in">${i('Plus', 18)}</button>
+        <button id="zoom-minus" aria-label="Zoom out" title="Zoom out">${i('Minus', 18)}</button>
+        <button id="turn" aria-label="Rotate compass" title="Rotate 45° (double-click to face north)">${i('Compass', 18)}</button>
+        <button id="dimension" aria-pressed="false" aria-label="Toggle 3D tilt" title="Toggle 3D / Top-down">${i('Box', 17)}</button>
+        <button id="overview" aria-label="Fit entire trip" title="Fit whole itinerary">${i('LocateFixed', 18)}</button>
+      </div>
+
+      <!-- Active Guided Showcase Tour Banner -->
+      <div id="tour-banner" class="tour-banner" hidden aria-live="polite">
+        <span class="tour-pulse"></span>
+        <span id="tour-status">Guided 3D Tour</span>
+        <button type="button" id="tour-next" class="tour-mini-btn">Next ${i('ChevronRight', 13)}</button>
+        <button type="button" id="tour-stop" class="tour-mini-btn stop">${i('X', 13)}</button>
+      </div>
+
+      <!-- Magazine-Grade Tourist Spot Detail Inspector -->
+      <aside id="spot-inspector" class="spot-inspector" hidden aria-live="polite"></aside>
+
+      <!-- Collapsible Floating Trip Replay Deck -->
+      <section class="hud-dock" id="hud-dock" aria-label="Trip itinerary playback">
+        <div class="dock-progress" aria-hidden="true"><span id="dock-bar"></span></div>
+        <div class="dock-head">
+          <div class="dock-head-copy">
+            <span class="dock-pill-tag" id="dock-day-badge">Day 1 · 1/${stopCount}</span>
+            <span class="dock-mini-title" id="dock-mini-title">${esc(t.title)}</span>
+          </div>
+          <div class="dock-head-actions">
+            <button type="button" id="dock-mini-play" class="dock-mini-btn" aria-label="Play or pause trip">${i('Play', 13)}</button>
+            <button type="button" id="dock-toggle" class="dock-mini-btn" aria-expanded="true" aria-label="Minimize itinerary panel" title="Minimize / expand">${i('ChevronDown', 15)}</button>
+          </div>
+        </div>
+        <div class="dock-body" id="dock-body">
+          <div class="stop-scrubber" id="stop-scrubber" role="tablist" aria-label="Jump to stop"></div>
+          <div id="stop-preview" aria-live="polite"></div>
+          <div class="dock-controls">
+            <button id="previous" class="dock-step-btn" aria-label="Previous stop">${i('ChevronLeft', 18)}</button>
+            <button id="replay" class="btn primary dock-play-btn">${i('Play', 16)} Replay trip</button>
+            <button id="next" class="dock-step-btn" aria-label="Next stop">${i('ChevronRight', 18)}</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architectural Studio Telemetry & Attribution Micro-Pill -->
+      <div class="hud-telemetry">
+        <span class="tele-live" id="tele-coords">16.6587° N · 120.3217° E · z17.0</span>
+        <span class="tele-sep">·</span>
+        <span class="tele-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OSM</a> · OpenFreeMap · <a href="#about">Info</a></span>
+      </div>
     </div>
-    <div class="map-caption" id="map-caption">Tap any 3D tourist spot for details · Dotted line shows stop order only</div>
-    <section class="map-dock">
-     <div class="dock-progress" aria-hidden="true"><span id="dock-bar"></span></div>
-     <div class="stop-scrubber" id="stop-scrubber" role="tablist" aria-label="Jump to stop"></div>
-     <div id="stop-preview" aria-live="polite"></div>
-     <div class="buttons">
-       <button id="previous" class="square" aria-label="Previous stop">${i('ChevronLeft')}</button>
-       <button id="replay" class="btn primary">${i('Play', 17)} Replay trip</button>
-       <button id="next" class="square" aria-label="Next stop">${i('ChevronRight')}</button>
-     </div>
-    </section></div>`;
+  </div>`;
 }
 
 // Local 2D SVG fallback when WebGL is unavailable
@@ -537,7 +729,7 @@ function flatMap(data, stops, choose) {
     const k = f.properties?.kind;
     if (grouped[k]) grouped[k].push(f.geometry);
   }
-  const colors = { ocean: '#64a4bc', sand: '#f3ead0', building: '#dfc092' };
+  const colors = { ocean: '#569bb6', sand: '#f5ecd3', building: '#dfc092' };
   const paths = ['ocean', 'coast', 'sand', 'main', 'street', 'walk', 'building']
     .flatMap((kind) =>
       grouped[kind].map((g) => {
@@ -562,10 +754,11 @@ function flatMap(data, stops, choose) {
     ${paths}<polyline points="${points(locations)}" fill="none" stroke="#102c3a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
     <polyline points="${points(locations)}" fill="none" stroke="#ff7847" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     ${centers.map(([cx, cy], idx) => `<g data-point="${idx}" transform="translate(${cx} ${cy})" style="cursor:pointer"><circle r="21" fill="#006d68" stroke="white" stroke-width="4"/><text y="8" text-anchor="middle" font-size="24" font-weight="700" fill="white">${idx + 1}</text></g>`).join('')}</svg>`;
-  $('.map-buttons').hidden = true;
-  $('.map-floating-top').hidden = true;
-  $('.light-pill').hidden = true;
-  $('#map-caption').textContent = '2D fallback · Stop order only, not directions';
+  $('.hud-camera').hidden = true;
+  $('.hud-areas').hidden = true;
+  $('.hud-tools').hidden = true;
+  $('#jump-spot-btn').hidden = true;
+  $('#tele-coords').textContent = '2D fallback · Stop order only';
   $('#map')
     .querySelectorAll('g')
     .forEach((g) => (g.onclick = () => choose(+g.dataset.point)));
@@ -579,6 +772,7 @@ export function openMap(t, selected, plan) {
   const markers = [];
   const pins = [];
   const host = $('#map');
+  const mapPageEl = $('#map-page');
 
   let index = Math.max(0, stops.findIndex((s) => s.id === Number(selected)));
   let map = null;
@@ -586,6 +780,11 @@ export function openMap(t, selected, plan) {
   let landmarkLayer = null;
   let livingCityLayer = null;
   let timeout = null;
+  let tourTimeout = null;
+  let tourActive = false;
+  let tourIdx = 0;
+  let tourList = [];
+  let activeSpotId = null;
   let rafId = 0;
   let lightingAnimRaf = 0;
   let autoOrbitRaf = 0;
@@ -594,12 +793,14 @@ export function openMap(t, selected, plan) {
   let currentNight = 0;
   let lightingMode = 'day';
   let satelliteActive = false;
+  let routeVisible = true;
   let playing = false;
   let disposed = false;
   let is3d = true;
+  let activeJumpCat = 'all';
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const motion = reducedMotion ? 0 : 840;
+  const motion = reducedMotion ? 0 : 860;
   const isMobileGpu = Boolean(
     /Android/i.test(navigator.userAgent || '') ||
       window.matchMedia('(max-width: 760px), (pointer: coarse)').matches ||
@@ -610,33 +811,45 @@ export function openMap(t, selected, plan) {
   const emptyGeo = fc([]);
   const segment = () =>
     index > 0 && positions.length > 1
-      ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [positions[index - 1], positions[index]] } }
+      ? {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: buildCurvedSegment(positions[index - 1], positions[index], index - 1, 16) },
+        }
       : emptyGeo;
   const completedPath = () =>
-    index > 0 && positions.length > 1
-      ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: positions.slice(0, index + 1) } }
-      : emptyGeo;
+    index > 0 && positions.length > 1 ? buildCurvedPath(positions.slice(0, index + 1)) : emptyGeo;
+
+  function updateTelemetry() {
+    if (!map || disposed) return;
+    const el = $('#tele-coords');
+    if (!el) return;
+    const c = map.getCenter();
+    const z = map.getZoom().toFixed(1);
+    const modeTag = lightingMode === 'night' ? 'Elyu Night' : lightingMode === 'golden' ? 'Golden Hour' : 'Sunlit Day';
+    el.textContent = `${c.lat.toFixed(4)}° N · ${c.lng.toFixed(4)}° E · z${z} · ${modeTag}`;
+  }
 
   function placeLabels() {
     rafId = 0;
-    if (!map || disposed || !pins.length) return;
+    if (!map || disposed || !pins.length || !routeVisible) return;
     const hostW = host.clientWidth;
     const taken = [];
     const order = [index, ...pins.map((_, k) => k).filter((k) => k !== index)];
     const computed = new Array(pins.length);
     for (const k of order) {
       const pt = map.project(positions[k]),
-        radius = k === index ? 25 : 17;
+        radius = k === index ? 26 : 17;
       let offset = [0, -radius];
-      outer: for (const distance of [radius, 34, 49, 68, 88, 108, 129]) {
+      outer: for (const distance of [radius, 36, 52, 72, 92, 112, 134]) {
         for (const angle of [0, 45, -45, 90, -90, 135, -135, 180]) {
           const a = (angle * Math.PI) / 180,
             dx = Math.round(Math.sin(a) * distance),
             dy = -Math.round(Math.cos(a) * distance);
           const x = pt.x + dx,
             y = pt.y + dy;
-          if (x > hostW - 54 - radius && y < 220 + radius) continue;
-          if (!taken.some((p) => Math.hypot(x - p.x, y - p.y) < radius + p.r + 2)) {
+          if (x > hostW - 60 - radius && y < 270 + radius) continue;
+          if (!taken.some((p) => Math.hypot(x - p.x, y - p.y) < radius + p.r + 3)) {
             offset = [dx, dy];
             break outer;
           }
@@ -684,8 +897,8 @@ export function openMap(t, selected, plan) {
     stopAutoOrbit();
     if (!is3d) {
       is3d = true;
-      $('#dimension').classList.remove('on');
-      $('#dimension').textContent = 'Top view';
+      $('#dimension')?.classList.remove('on');
+      $('#dimension')?.setAttribute('aria-pressed', 'false');
       map.easeTo({ pitch: 58, duration: 400 });
     }
     const btn = $('#orbit-btn');
@@ -698,10 +911,84 @@ export function openMap(t, selected, plan) {
       if (!autoOrbitRaf || disposed || !map) return;
       const dt = Math.min(0.05, Math.max(0, (now - autoOrbitPrevTs) / 1000));
       autoOrbitPrevTs = now;
-      map.setBearing(map.getBearing() + dt * 9.5);
+      map.setBearing(map.getBearing() + dt * 9.0);
       autoOrbitRaf = requestAnimationFrame(step);
     };
     autoOrbitRaf = requestAnimationFrame(step);
+  }
+
+  function stopGuidedTour() {
+    tourActive = false;
+    clearTimeout(tourTimeout);
+    tourTimeout = null;
+    const btn = $('#tour-btn');
+    if (btn) {
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+    }
+    const banner = $('#tour-banner');
+    if (banner) banner.hidden = true;
+  }
+
+  function stepGuidedTour(nextIdx) {
+    if (!tourActive || disposed || !tourList.length) return;
+    tourIdx = ((nextIdx % tourList.length) + tourList.length) % tourList.length;
+    const lm = tourList[tourIdx];
+    const status = $('#tour-status');
+    if (status) status.textContent = `Tour ${tourIdx + 1}/${tourList.length} · ${lm.shortName || lm.name}`;
+    // Auto-switch to Night mode for San Fernando Dancing Fountain or Golden Hour for Flotsam/Kabsat!
+    if (lm.id === 'sf-city-fountain' && lightingMode !== 'night') setLightingMode('night');
+    else if ((lm.id === 'sj-flotsam' || lm.id === 'sj-kabsat') && lightingMode !== 'golden') setLightingMode('golden');
+    else if (lm.id === 'sj-surf-point' && lightingMode !== 'day') setLightingMode('day');
+    flyToLandmark(lm, true, true);
+    clearTimeout(tourTimeout);
+    tourTimeout = setTimeout(() => {
+      if (tourActive && !disposed) stepGuidedTour(tourIdx + 1);
+    }, 6200);
+  }
+
+  function startGuidedTour() {
+    const order = [
+      'sj-surf-point',
+      'sj-surf-resort',
+      'sj-gateway-arch',
+      'sj-kahuna',
+      'sj-el-union',
+      'sj-kabsat',
+      'sj-clean-beach',
+      'sj-flotsam',
+      'ma-cho-temple',
+      'sf-city-fountain',
+    ];
+    const all = window.VERIFIED_LANDMARKS || [];
+    tourList = order.map((id) => all.find((lm) => lm.id === id)).filter(Boolean);
+    if (!tourList.length) tourList = all.filter((lm) => lm.featuredTour);
+    if (!tourList.length) return;
+    playing = false;
+    clearTimeout(timeout);
+    stopAutoOrbit();
+    tourActive = true;
+    const btn = $('#tour-btn');
+    if (btn) {
+      btn.classList.add('on');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+    const banner = $('#tour-banner');
+    if (banner) banner.hidden = false;
+    // Minimize bottom trip dock during guided showcase so the 3D canvas shines
+    setDockCollapsed(true);
+    stepGuidedTour(0);
+  }
+
+  function setDockCollapsed(collapsed) {
+    const dock = $('#hud-dock');
+    const btn = $('#dock-toggle');
+    if (!dock) return;
+    dock.classList.toggle('collapsed', collapsed);
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      btn.innerHTML = i(collapsed ? 'ChevronUp' : 'ChevronDown', 15);
+    }
   }
 
   function applyLightingFrame(w, n) {
@@ -720,23 +1007,25 @@ export function openMap(t, selected, plan) {
       if (map.getLayer(id)) map.setPaintProperty(id, prop, val);
     };
 
-    setPaint('land', 'background-color', mix('#e6e4dd', '#e2d9c6', '#101923'));
-    setPaint('botanical-meadows', 'fill-color', mix('#cad7b8', '#cecfa8', '#13231c'));
-    setPaint('botanical-woodlands', 'fill-color', mix('#9eb88c', '#a3ae80', '#0f1f18'));
+    setPaint('land', 'background-color', mix('#e6e4dd', '#e3d9c5', '#0f1823'));
+    setPaint('botanical-meadows', 'fill-color', mix('#c7d8b4', '#cece9e', '#13251d'));
+    setPaint('botanical-woodlands', 'fill-color', mix('#97b785', '#9faa76', '#0e1f17'));
     setPaint('farmland', 'fill-color', mix('#c8d6b2', '#cdd0a4', '#14251d'));
     setPaint('woods', 'fill-color', mix('#95b384', '#9aa97a', '#0e2017'));
     setPaint('civic-greens', 'fill-color', mix('#bacaa7', '#c0c69c', '#14241c'));
     setPaint('urban-commercial', 'fill-color', mix('#f2f0e9', '#eee4d0', '#182330'));
     setPaint('urban-commercial', 'fill-outline-color', mix('#dbd8ce', '#d5c8ad', '#243447'));
     setPaint('campus-grounds', 'fill-color', mix('#dde4d5', '#ddd9c1', '#16262c'));
-    setPaint('beaches', 'fill-color', mix('#f3ead0', '#f0d9ae', '#242d37'));
+    setPaint('beaches', 'fill-color', mix('#f5ecd3', '#f2d9aa', '#232c37'));
     setPaint('grass-parks', 'fill-color', mix('#b5cea0', '#b9c993', '#152a20'));
     setPaint('parks', 'fill-color', mix('#a4c18e', '#a9bc82', '#12261c'));
     setPaint('pitches', 'fill-color', mix('#8fb17b', '#96ae73', '#142d20'));
-    setPaint('sea', 'fill-color', mix('#64a4bc', '#5c92ab', '#091826'));
-    setPaint('sea-shallow-rim', 'line-color', mix('#8cc2d3', '#85b3c1', '#132c45'));
-    setPaint('sea-shoreline', 'line-color', mix('#eef6f7', '#f1ebd8', '#27486a'));
-    setPaint('rivers', 'line-color', mix('#72afc4', '#6a9eb2', '#10263c'));
+    setPaint('sea', 'fill-color', mix('#569bb6', '#4d829f', '#071523'));
+    setPaint('sea-reef-shelf', 'fill-color', mix('#71bccc', '#699fb3', '#0e243b'));
+    setPaint('sea-swash-foam', 'fill-color', mix('#9ddce2', '#d7c3a3', '#183959'));
+    setPaint('sea-shallow-rim', 'line-color', mix('#90cddb', '#a8c2bd', '#15324e'));
+    setPaint('sea-shoreline', 'line-color', mix('#f3fbfc', '#f8ebd4', '#2a4d70'));
+    setPaint('rivers', 'line-color', mix('#6cb0c7', '#669bb0', '#10263c'));
 
     setPaint('roads-sidewalk-minor', 'line-color', mix('#f4f2eb', '#ede5d2', '#253244'));
     setPaint('roads-sidewalk-major', 'line-color', mix('#faf9f5', '#f3ebd8', '#2c3a4f'));
@@ -750,18 +1039,18 @@ export function openMap(t, selected, plan) {
     setPaint('roads-center-secondary', 'line-color', mix('#f5f4ee', '#f2e9d6', '#607696'));
     setPaint('roads-center-major', 'line-color', mix('#f0c44d', '#f5bd45', '#f5c556'));
 
-    setPaint('order', 'line-color', mix('#006d68', '#098a82', '#7be3d5'));
-    setPaint('done-path', 'line-color', mix('#006d68', '#ff9868', '#ffb085'));
-    setPaint('outline', 'line-color', mix('#ffffff', '#fff7eb', '#102c3a'));
+    setPaint('order', 'line-color', mix('#0b6e68', '#099288', '#7be3d5'));
+    setPaint('done-path', 'line-color', mix('#0b8a82', '#ff9868', '#ffb085'));
+    setPaint('outline', 'line-color', mix('#ffffff', '#fff7eb', '#0d2234'));
 
     try {
       map.setSky?.({
-        'sky-color': mix('#87bed9', '#678ab0', '#081224'),
-        'sky-horizon-blend': 0.58,
-        'horizon-color': mix('#edf2ee', '#f4c690', '#162942'),
-        'horizon-fog-blend': 0.62,
-        'fog-color': mix('#e8ece6', '#ebd4b2', '#0d192b'),
-        'fog-ground-blend': 0.78,
+        'sky-color': mix('#7fb9d8', '#6080a9', '#071122'),
+        'sky-horizon-blend': 0.56,
+        'horizon-color': mix('#eef4f1', '#f6c289', '#162a45'),
+        'horizon-fog-blend': 0.60,
+        'fog-color': mix('#e9ede7', '#edd2ad', '#0c182a'),
+        'fog-ground-blend': 0.76,
       });
     } catch {
       /* optional on older WebGL contexts */
@@ -771,23 +1060,26 @@ export function openMap(t, selected, plan) {
     if (satelliteActive) {
       setPaint('satellite-imagery', 'raster-brightness-max', Math.max(0.46, 1.0 - n * 0.48));
     }
-    setPaint('landmark-labels', 'text-color', darkLabels ? '#f5ecd5' : '#0f1d2e');
-    setPaint('landmark-labels', 'text-halo-color', darkLabels ? 'rgba(9,16,30,0.92)' : 'rgba(255,255,255,0.98)');
+    setPaint('landmark-labels', 'text-color', darkLabels ? '#f7efda' : '#102536');
+    setPaint('landmark-labels', 'text-halo-color', darkLabels ? 'rgba(9,16,30,0.92)' : 'rgba(255,255,255,0.97)');
     setPaint('streetnames-minor', 'text-color', darkLabels ? '#cad6ea' : '#263442');
     setPaint('streetnames-minor', 'text-halo-color', darkLabels ? '#0d1727' : '#f9f8f4');
     setPaint('place-labels', 'text-color', darkLabels ? '#d6e3f7' : '#1b354d');
     setPaint('place-labels', 'text-halo-color', darkLabels ? 'rgba(10,18,32,0.90)' : 'rgba(252,252,249,0.95)');
     setPaint('water-labels', 'text-color', darkLabels ? '#7aa4c9' : '#f1fafc');
-    setPaint('water-labels', 'text-halo-color', darkLabels ? '#0a1626' : '#3a748b');
+    setPaint('water-labels', 'text-halo-color', darkLabels ? '#0a1626' : '#357189');
   }
 
   function setLightingMode(mode, immediate = false) {
     lightingMode = mode === 'night' ? 'night' : mode === 'golden' ? 'golden' : 'day';
+    if (mapPageEl) mapPageEl.dataset.atmosphere = lightingMode;
+    document.body.dataset.atmosphere = lightingMode;
     document.querySelectorAll('[data-light]').forEach((b) => {
       const active = b.dataset.light === lightingMode;
       b.classList.toggle('on', active);
       b.setAttribute('aria-pressed', active);
     });
+    updateTelemetry();
     const targetW = lightingMode === 'golden' ? 1.0 : 0.0;
     const targetN = lightingMode === 'night' ? 1.0 : 0.0;
     if (lightingAnimRaf) cancelAnimationFrame(lightingAnimRaf);
@@ -810,109 +1102,262 @@ export function openMap(t, selected, plan) {
     lightingAnimRaf = requestAnimationFrame(tick);
   }
 
-  function openSpotDrawer(lm) {
-    const drawer = $('#spot-drawer');
-    if (!drawer || !lm) return;
-    const linkedTrips = lm.placeId
-      ? db.trips.filter((tr) =>
-          tr.stops.some((s) => s.place_id === lm.placeId || (Array.isArray(lm.extraPlaceIds) && lm.extraPlaceIds.includes(s.place_id))),
-        )
+  function openSpotInspector(lm) {
+    const panel = $('#spot-inspector');
+    if (!panel || !lm) return;
+    activeSpotId = lm.id;
+    const allLandmarks = window.VERIFIED_LANDMARKS || [];
+    const matchPlaceIds = [lm.placeId, ...(Array.isArray(lm.extraPlaceIds) ? lm.extraPlaceIds : [])].filter(Boolean);
+    const linkedTrips = matchPlaceIds.length
+      ? db.trips.filter((tr) => tr.stops.some((s) => matchPlaceIds.includes(s.place_id)))
       : [];
+    const matchedStops = linkedTrips.flatMap((tr) =>
+      tr.stops
+        .filter((s) => matchPlaceIds.includes(s.place_id))
+        .map((s) => ({ trip: tr, stop: s })),
+    );
+    const verifiedCount = matchedStops.filter((x) => x.stop.price_status === 'verified').length;
+    const nearbySpots = (Array.isArray(lm.nearbyIds) ? lm.nearbyIds : [])
+      .map((nid) => allLandmarks.find((x) => x.id === nid))
+      .filter(Boolean);
+
     const catKey = lm.sundanCategory || 'beach';
     const catMeta = categories[catKey];
-    drawer.innerHTML = `
-      <div class="spot-drawer-head">
-        <div>
-          <span class="tag ${esc(catKey)}">${catMeta ? i(catMeta[1], 12) + ' ' : ''}${esc(lm.category)}</span>
-          <h3>${esc(lm.name)}</h3>
-          <small>${esc(lm.area || 'La Union')}</small>
+    const heroPhoto = lm.photo || (lm.id.startsWith('sj-') ? 'assets/images/tide.jpg' : 'assets/images/sky.jpg');
+
+    // Find next San Juan / La Union spot for effortless tour hopping
+    const sjList = allLandmarks.filter((v) => v.id.startsWith('sj-'));
+    const curSjIdx = sjList.findIndex((v) => v.id === lm.id);
+    const nextSpot = curSjIdx >= 0 ? sjList[(curSjIdx + 1) % sjList.length] : sjList[0];
+
+    panel.innerHTML = `
+      <div class="spot-hero">
+        <img src="${esc(heroPhoto)}" alt="${esc(lm.name)}" loading="eager">
+        <div class="spot-hero-scrim"></div>
+        <div class="spot-hero-top">
+          <span class="spot-cat-pill ${esc(catKey)}">${catMeta ? i(catMeta[1], 12) + ' ' : ''}${esc(lm.category)}</span>
+          <button type="button" class="spot-close-btn" id="close-spot-inspector" aria-label="Close spot details">${i('X', 16)}</button>
         </div>
-        <button type="button" class="square spot-close" id="close-spot-drawer" aria-label="Close spot details">${i('X', 17)}</button>
+        <div class="spot-hero-bottom">
+          <h3>${esc(lm.name)}</h3>
+          <p class="spot-hero-area">${i('MapPin', 12)} ${esc(lm.area || 'La Union')}${lm.crowdLevel ? ' · ' + esc(lm.crowdLevel) : ''}</p>
+        </div>
       </div>
-      ${
-        Array.isArray(lm.vibe) && lm.vibe.length
-          ? `<div class="spot-vibes">${lm.vibe.map((v) => `<span>${esc(v)}</span>`).join('')}</div>`
-          : ''
-      }
-      <p class="spot-summary">${esc(lm.summary || '')}</p>
-      <div class="spot-facts">
-        ${lm.bestTime ? `<div>${i('Clock3', 14)}<span><strong>Best time:</strong> ${esc(lm.bestTime)}</span></div>` : ''}
-        ${lm.typicalSpend ? `<div>${i('Wallet', 14)}<span><strong>Typical spend:</strong> ${esc(lm.typicalSpend)}</span></div>` : ''}
-        ${lm.insiderTip ? `<div>${i('Sparkles', 14)}<span><strong>Local tip:</strong> ${esc(lm.insiderTip)}</span></div>` : ''}
+
+      <div class="spot-body">
+        ${lm.tagline ? `<p class="spot-tagline">${esc(lm.tagline)}</p>` : ''}
+
+        ${
+          Array.isArray(lm.vibe) && lm.vibe.length
+            ? `<div class="spot-vibes">${lm.vibe.map((v) => `<span>${esc(v)}</span>`).join('')}</div>`
+            : ''
+        }
+
+        <div class="spot-bento">
+          <div class="bento-tile">
+            <span class="bento-k">${i('Clock3', 13)} Best Time</span>
+            <strong>${esc((lm.bestTime || 'Daytime').split('(')[0].trim())}</strong>
+          </div>
+          <div class="bento-tile">
+            <span class="bento-k">${i('Wallet', 13)} Typical Spend</span>
+            <strong>${esc((lm.typicalSpend || 'Varies').split('·')[0].trim())}</strong>
+          </div>
+          <div class="bento-tile">
+            <span class="bento-k">${i('Footprints', 13)} Access</span>
+            <strong>${esc(lm.walkFromSurf || 'Walkable')}</strong>
+          </div>
+        </div>
+
+        <p class="spot-summary">${esc(lm.summary || '')}</p>
+
+        ${
+          Array.isArray(lm.highlights) && lm.highlights.length
+            ? `<div class="spot-section">
+                <span class="spot-label">Highlights & What to Experience</span>
+                <ul class="spot-highlights">${lm.highlights.map((h) => `<li>${i('Check', 13)}<span>${esc(h)}</span></li>`).join('')}</ul>
+              </div>`
+            : ''
+        }
+
+        ${
+          lm.hours || lm.heightNote
+            ? `<div class="spot-meta-strip">
+                ${lm.hours ? `<span>${i('Clock3', 12)} ${esc(lm.hours)}</span>` : ''}
+                ${lm.heightNote ? `<span>${i('Building2', 12)} ${esc(lm.heightNote)}</span>` : ''}
+              </div>`
+            : ''
+        }
+
+        ${
+          lm.insiderTip
+            ? `<div class="spot-tip">
+                <span class="spot-tip-ico">${i('Sparkles', 15)}</span>
+                <div><strong>Local Insider Tip</strong><p>${esc(lm.insiderTip)}</p></div>
+              </div>`
+            : ''
+        }
+
+        ${
+          linkedTrips.length
+            ? `<div class="spot-section spot-community">
+                <div class="between">
+                  <span class="spot-label">Community Trip Intel (${linkedTrips.length})</span>
+                  ${verifiedCount ? `<span class="spot-verified-pill">${i('BadgeCheck', 12)} ${verifiedCount} receipt${verifiedCount > 1 ? 's' : ''}</span>` : ''}
+                </div>
+                <div class="spot-trip-pills">
+                  ${linkedTrips
+                    .map((tr) => {
+                      const st = tr.stops.find((s) => matchPlaceIds.includes(s.place_id));
+                      const amt = st ? costFor(st, tr.travelers, {}) : null;
+                      return `<a href="#trip/${tr.id}" class="spot-trip-link"><span>${esc(tr.title)}</span>${amt !== null ? `<b>${pesos(amt)}</b>` : ''} ${i('ArrowUpRight', 12)}</a>`;
+                    })
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
+
+        ${
+          nearbySpots.length
+            ? `<div class="spot-section">
+                <span class="spot-label">Hop to Nearby 3D Spots</span>
+                <div class="spot-nearby">
+                  ${nearbySpots
+                    .map(
+                      (nb) =>
+                        `<button type="button" class="nearby-chip" data-hop-id="${esc(nb.id)}">${esc(nb.shortName || nb.name)} ${i('ArrowRight', 12)}</button>`,
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
       </div>
-      ${
-        linkedTrips.length
-          ? `<div class="spot-trips"><small>Included in SUNDAN trips:</small><div class="spot-trip-pills">${linkedTrips
-              .map((tr) => `<a href="#trip/${tr.id}" class="spot-trip-link">${esc(tr.title)} ${i('ArrowUpRight', 13)}</a>`)
-              .join('')}</div></div>`
-          : ''
-      }
-      <div class="spot-drawer-actions">
-        <button type="button" class="btn soft" id="spot-orbit-btn">${i('RotateCcw', 15)} Orbit in 3D</button>
-        ${linkedTrips[0] ? `<a href="#plan/${linkedTrips[0].id}" class="btn primary">${i('Copy', 15)} Plan a trip</a>` : ''}
+
+      <div class="spot-actions">
+        <button type="button" class="spot-act-btn" id="spot-street-btn" title="Dramatic close-up 3D view">${i('Eye', 14)} Close-up</button>
+        <button type="button" class="spot-act-btn" id="spot-orbit-btn" title="360-degree camera orbit">${i('RotateCcw', 14)} Orbit</button>
+        ${
+          linkedTrips[0]
+            ? `<a href="#plan/${linkedTrips[0].id}" class="spot-act-btn primary">${i('Copy', 14)} Plan Trip</a>`
+            : nextSpot
+              ? `<button type="button" class="spot-act-btn primary" id="spot-next-btn">Next Spot ${i('ArrowRight', 14)}</button>`
+              : ''
+        }
       </div>`;
-    drawer.hidden = false;
-    $('#close-spot-drawer').onclick = () => {
-      drawer.hidden = true;
+
+    panel.hidden = false;
+    $('#close-spot-inspector').onclick = () => closeSpotInspector();
+    $('#spot-street-btn').onclick = () => {
+      stopGuidedTour();
+      stopAutoOrbit();
+      is3d = true;
+      map?.flyTo({
+        center: [lm.lng, lm.lat],
+        zoom: 18.35,
+        pitch: 62,
+        bearing: (lm.bearing ?? 22) + 28,
+        duration: motion ? 850 : 0,
+        essential: true,
+      });
     };
     $('#spot-orbit-btn').onclick = () => {
-      drawer.hidden = true;
+      stopGuidedTour();
+      if (window.innerWidth < 960) closeSpotInspector();
       flyToLandmark(lm, false);
       setTimeout(() => setAutoOrbit(true), motion ? 650 : 50);
     };
+    const nextBtn = $('#spot-next-btn');
+    if (nextBtn && nextSpot) {
+      nextBtn.onclick = () => flyToLandmark(nextSpot, true);
+    }
+    panel.querySelectorAll('[data-hop-id]').forEach((btn) => {
+      btn.onclick = () => {
+        stopGuidedTour();
+        const target = allLandmarks.find((x) => x.id === btn.dataset.hopId);
+        if (target) flyToLandmark(target, true);
+      };
+    });
   }
 
-  function closeSpotDrawer() {
-    const drawer = $('#spot-drawer');
-    if (drawer) drawer.hidden = true;
+  function closeSpotInspector() {
+    activeSpotId = null;
+    const panel = $('#spot-inspector');
+    if (panel) panel.hidden = true;
   }
 
-  function flyToLandmark(lm, showDetails = true) {
+  function flyToLandmark(lm, showDetails = true, fromTour = false) {
     if (!map || !lm) return;
+    if (!fromTour) stopGuidedTour();
     stopAutoOrbit();
     playing = false;
     clearTimeout(timeout);
+    // Offset slightly left on desktop when inspector panel is open on the right so landmark centers cleanly!
+    const rightPad = showDetails && window.innerWidth >= 960 ? 340 : 0;
     map.flyTo({
       center: [lm.lng, lm.lat],
-      zoom: lm.zoom || 17.6,
+      zoom: lm.zoom || 17.7,
       pitch: is3d ? lm.pitch || 58 : 0,
       bearing: is3d ? lm.bearing ?? 22 : 0,
+      padding: { top: 64, bottom: 80, left: 20, right: rightPad },
       duration: motion ? 950 : 0,
       essential: true,
     });
-    if (showDetails) openSpotDrawer(lm);
+    if (showDetails) openSpotInspector(lm);
   }
 
   function renderJumpMenu(filterText = '') {
     const listEl = $('#jump-spot-list');
     if (!listEl) return;
     const q = filterText.trim().toLowerCase();
-    const all = (window.VERIFIED_LANDMARKS || []).filter(
-      (lm) =>
-        !q ||
+    const full = window.VERIFIED_LANDMARKS || [];
+    const sjTotal = full.filter((lm) => lm.id.startsWith('sj-')).length;
+    const badge = $('#spot-count-badge');
+    if (badge && sjTotal) badge.textContent = String(sjTotal);
+
+    const all = full.filter((lm) => {
+      const isSj = lm.id.startsWith('sj-');
+      if (activeJumpCat === 'sf' && isSj) return false;
+      if (activeJumpCat === 'surf' && (!isSj || !['surf', 'beach'].includes(lm.sundanCategory))) return false;
+      if (activeJumpCat === 'food' && (!isSj || lm.sundanCategory !== 'food')) return false;
+      if (activeJumpCat === 'stay' && (!isSj || lm.sundanCategory !== 'stay')) return false;
+      if (!q) return true;
+      return (
         lm.name.toLowerCase().includes(q) ||
         (lm.shortName || '').toLowerCase().includes(q) ||
         (lm.category || '').toLowerCase().includes(q) ||
-        (lm.area || '').toLowerCase().includes(q),
-    );
+        (lm.area || '').toLowerCase().includes(q) ||
+        (lm.tagline || '').toLowerCase().includes(q)
+      );
+    });
+
     const sanJuan = all.filter((lm) => lm.id.startsWith('sj-'));
-    const sanFernando = all.filter((lm) => !lm.id.startsWith('sj-')).slice(0, q ? 20 : 8);
+    const sanFernando = all.filter((lm) => !lm.id.startsWith('sj-')).slice(0, q || activeJumpCat === 'sf' ? 28 : 7);
+
+    const renderItem = (lm) => {
+      const cat = lm.sundanCategory || 'beach';
+      const spendShort = lm.typicalSpend ? lm.typicalSpend.split('·')[0].trim() : '';
+      return `<button type="button" class="jump-item ${activeSpotId === lm.id ? 'active' : ''}" data-jump-id="${esc(lm.id)}">
+        <span class="jump-dot ${esc(cat)}"></span>
+        <div class="jump-copy">
+          <strong>${esc(lm.shortName || lm.name)}</strong>
+          <small>${esc(lm.category)}${spendShort ? ' · ' + esc(spendShort) : ''}</small>
+        </div>
+        ${i('ChevronRight', 14)}
+      </button>`;
+    };
+
     const groupHtml = (title, items) =>
-      items.length
-        ? `<div class="jump-group-title">${title}</div>${items
-            .map(
-              (lm) =>
-                `<button type="button" class="jump-item" data-jump-id="${esc(lm.id)}"><strong>${esc(lm.shortName || lm.name)}</strong><small>${esc(lm.category)}</small></button>`,
-            )
-            .join('')}`
-        : '';
+      items.length ? `<div class="jump-group-title">${title} (${items.length})</div>${items.map(renderItem).join('')}` : '';
+
     listEl.innerHTML =
-      groupHtml('San Juan · Urbiztondo Tourist Spots', sanJuan) +
-        groupHtml('San Fernando, La Union Highlights', sanFernando) ||
-      '<p class="jump-empty">No matching landmarks.</p>';
+      groupHtml('San Juan · Urbiztondo Spots', sanJuan) +
+        groupHtml('San Fernando, La Union', sanFernando) ||
+      '<p class="jump-empty">No matching 3D spots found.</p>';
+
     listEl.querySelectorAll('[data-jump-id]').forEach((btn) => {
       btn.onclick = () => {
-        const lm = (window.VERIFIED_LANDMARKS || []).find((v) => v.id === btn.dataset.jumpId);
+        const lm = full.find((v) => v.id === btn.dataset.jumpId);
         $('#jump-spot-menu').hidden = true;
         $('#jump-spot-btn').setAttribute('aria-expanded', 'false');
         if (lm) flyToLandmark(lm, true);
@@ -950,14 +1395,31 @@ export function openMap(t, selected, plan) {
     const catKey = stop.place?.category || 'other';
     const catMeta = categories[catKey];
     const matchedLm = findLandmarkForStop(stop);
-    $('#stop-preview').innerHTML =
-      `<div class="between"><small>Day ${stop.day_no} · Stop ${index + 1} of ${stops.length}</small><span class="tag ${esc(catKey)}">${catMeta ? i(catMeta[1], 12) + ' ' + catMeta[0] : ''} · ${people} pax</span></div>
-      <div class="between"><h2>${esc(stop.title)}</h2><strong>${pesos(amount)}</strong></div>
-      <div class="between"><p>${esc(stop.place.name)} · ${amount === null ? 'Check rate' : 'Group cost'}</p><div class="row dock-links">${matchedLm ? `<button type="button" class="text-link dock-link" id="open-stop-spot">${i('Info', 14)} Spot info</button>` : ''}<a class="text-link dock-link" href="#${plan ? 'plan' : 'trip'}/${t.id}">${plan ? 'Plan' : 'Trip'} ${i('ChevronRight', 14)}</a></div></div>`;
+
+    const badge = $('#dock-day-badge');
+    if (badge) badge.textContent = `Day ${stop.day_no} · ${index + 1}/${stops.length}`;
+    const miniTitle = $('#dock-mini-title');
+    if (miniTitle) miniTitle.textContent = stop.title;
+
+    $('#stop-preview').innerHTML = `
+      <div class="between stop-row-top">
+        <span class="tag ${esc(catKey)}">${catMeta ? i(catMeta[1], 12) + ' ' + catMeta[0] : ''} · ${people} pax</span>
+        <strong class="stop-price">${pesos(amount)}</strong>
+      </div>
+      <div class="between stop-row-main">
+        <div class="stop-title-wrap">
+          <h2>${esc(stop.title)}</h2>
+          <p>${esc(stop.place.name)} · ${amount === null ? 'Check rate' : 'Group cost'}</p>
+        </div>
+        <div class="row dock-links">
+          ${matchedLm ? `<button type="button" class="dock-spot-btn" id="open-stop-spot">${i('Info', 13)} Details</button>` : ''}
+          <a class="text-link dock-link" href="#${plan ? 'plan' : 'trip'}/${t.id}">${plan ? 'Plan' : 'Trip'} ${i('ChevronRight', 13)}</a>
+        </div>
+      </div>`;
 
     const spotBtn = $('#open-stop-spot');
     if (spotBtn && matchedLm) {
-      spotBtn.onclick = () => openSpotDrawer(matchedLm);
+      spotBtn.onclick = () => openSpotInspector(matchedLm);
     }
 
     const bar = $('#dock-bar');
@@ -978,8 +1440,10 @@ export function openMap(t, selected, plan) {
     $('#previous').disabled = index === 0;
     $('#next').disabled = index === stops.length - 1;
     $('#replay').innerHTML = playing
-      ? i('Pause', 17) + ' Pause'
-      : i('Play', 17) + (index === 0 || index === stops.length - 1 ? ' Replay trip' : ' Continue trip');
+      ? i('Pause', 16) + ' Pause'
+      : i('Play', 16) + (index === 0 || index === stops.length - 1 ? ' Replay trip' : ' Continue');
+    const miniPlay = $('#dock-mini-play');
+    if (miniPlay) miniPlay.innerHTML = i(playing ? 'Pause' : 'Play', 13);
 
     markers.forEach((el, k) => {
       el.classList.toggle('active', k === index);
@@ -999,13 +1463,15 @@ export function openMap(t, selected, plan) {
     }
 
     if (map && focus) {
+      stopGuidedTour();
       stopAutoOrbit();
       const lm = findLandmarkForStop(stop);
       map.easeTo({
         center: positions[index],
-        zoom: lm?.zoom || 17.55,
+        zoom: lm?.zoom || 17.6,
         pitch: is3d ? 58 : 0,
         bearing: is3d ? (lm?.bearing ?? 22) : 0,
+        padding: { top: 64, bottom: window.innerWidth < 960 ? 180 : 60, left: 20, right: 20 },
         duration: motion,
         essential: true,
       });
@@ -1013,9 +1479,10 @@ export function openMap(t, selected, plan) {
   }
 
   function choose(k) {
+    stopGuidedTour();
     playing = false;
     clearTimeout(timeout);
-    closeSpotDrawer();
+    closeSpotInspector();
     index = Math.max(0, Math.min(stops.length - 1, k));
     update();
   }
@@ -1031,7 +1498,21 @@ export function openMap(t, selected, plan) {
         index++;
         advance();
       }
-    }, 2800);
+    }, 2900);
+  }
+
+  function togglePlayback() {
+    stopGuidedTour();
+    if (playing) {
+      playing = false;
+      clearTimeout(timeout);
+      update(false);
+      return;
+    }
+    closeSpotInspector();
+    if (index === stops.length - 1) index = 0;
+    playing = true;
+    advance();
   }
 
   // Swipe left/right on stop preview card
@@ -1066,17 +1547,11 @@ export function openMap(t, selected, plan) {
 
   $('#previous').onclick = () => choose(index - 1);
   $('#next').onclick = () => choose(index + 1);
-  $('#replay').onclick = () => {
-    if (playing) {
-      playing = false;
-      clearTimeout(timeout);
-      update(false);
-      return;
-    }
-    closeSpotDrawer();
-    if (index === stops.length - 1) index = 0;
-    playing = true;
-    advance();
+  $('#replay').onclick = togglePlayback;
+  $('#dock-mini-play').onclick = togglePlayback;
+  $('#dock-toggle').onclick = () => {
+    const dock = $('#hud-dock');
+    setDockCollapsed(!dock.classList.contains('collapsed'));
   };
 
   document.querySelectorAll('[data-light]').forEach((btn) => {
@@ -1093,10 +1568,7 @@ export function openMap(t, selected, plan) {
       ensureAtlasProtocol(ml);
       host.innerHTML = '';
 
-      const route =
-        positions.length > 1
-          ? { type: 'Feature', geometry: { type: 'LineString', coordinates: positions }, properties: {} }
-          : emptyGeo;
+      const route = positions.length > 1 ? buildCurvedPath(positions) : emptyGeo;
 
       map = new ml.Map({
         container: host,
@@ -1104,8 +1576,8 @@ export function openMap(t, selected, plan) {
         fadeDuration: isAndroid ? 120 : 220,
         style: buildAtlasStyle(route, completedPath(), segment()),
         center: [120.32165, 16.65865],
-        zoom: 17.0,
-        bearing: 22,
+        zoom: 17.05,
+        bearing: 24,
         pitch: 58,
         minZoom: 11.2,
         maxZoom: 19.0,
@@ -1170,79 +1642,162 @@ export function openMap(t, selected, plan) {
       });
 
       const fit = (duration = motion) => {
+        stopGuidedTour();
         stopAutoOrbit();
-        const padding = Math.min(72, Math.floor(Math.min(host.clientWidth, host.clientHeight) * 0.22));
+        const padBottom = window.innerWidth < 960 ? 220 : 120;
+        const padLeft = window.innerWidth >= 960 ? 390 : 48;
         const bounds = positions.reduce((b, p) => b.extend(p), new ml.LngLatBounds(positions[0], positions[0]));
         if (positions.some(([lng, lat]) => lng !== positions[0][0] || lat !== positions[0][1])) {
-          map.fitBounds(bounds, { maxZoom: 17.4, padding, bearing: is3d ? 22 : 0, pitch: is3d ? 55 : 0, duration });
+          map.fitBounds(bounds, {
+            maxZoom: 17.15,
+            padding: { top: 90, bottom: padBottom, left: padLeft, right: 72 },
+            bearing: is3d ? 24 : 0,
+            pitch: is3d ? 56 : 0,
+            duration,
+          });
         } else {
-          map.easeTo({ center: positions[0], zoom: 17.5, pitch: is3d ? 55 : 0, duration });
+          map.easeTo({ center: positions[0], zoom: 17.4, pitch: is3d ? 56 : 0, duration });
         }
       };
 
-      // Quick area camera presets (Urbiztondo Surf Town / San Juan Coast / San Fernando Downtown)
+      // Quick area camera presets
       const areaViews = {
-        urbiztondo: { center: [120.32165, 16.65865], zoom: 17.05, pitch: 58, bearing: 22 },
-        sanjuan: { center: [120.3275, 16.6630], zoom: 15.1, pitch: 52, bearing: 16 },
+        urbiztondo: { center: [120.32165, 16.65855], zoom: 17.05, pitch: 58, bearing: 24 },
+        surfbreak: { center: [120.32085, 16.65810], zoom: 17.65, pitch: 60, bearing: 38 },
+        sanjuan: { center: [120.3268, 16.6626], zoom: 15.15, pitch: 52, bearing: 18 },
         sanfernando: { center: [120.3172, 16.61645], zoom: 17.35, pitch: 58, bearing: -24 },
       };
       document.querySelectorAll('[data-area]').forEach((btn) => {
         btn.onclick = () => {
+          stopGuidedTour();
           stopAutoOrbit();
-          closeSpotDrawer();
+          closeSpotInspector();
           document.querySelectorAll('[data-area]').forEach((b) => b.classList.toggle('on', b === btn));
           const view = areaViews[btn.dataset.area];
           if (view) {
-            map.flyTo({ ...view, pitch: is3d ? view.pitch : 0, bearing: is3d ? view.bearing : 0, duration: motion ? 1100 : 0 });
+            map.flyTo({
+              ...view,
+              pitch: is3d ? view.pitch : 0,
+              bearing: is3d ? view.bearing : 0,
+              padding: { top: 64, bottom: 70, left: 20, right: 20 },
+              duration: motion ? 1100 : 0,
+            });
           }
         };
       });
 
-      // Jump to tourist spot searchable menu
+      // Explore Spots searchable menu + category filters
       renderJumpMenu('');
       $('#jump-spot-btn').onclick = (e) => {
         e.stopPropagation();
         const menu = $('#jump-spot-menu');
+        $('#layers-menu').hidden = true;
+        $('#layers-btn').setAttribute('aria-expanded', 'false');
         const nextOpen = menu.hidden;
         menu.hidden = !nextOpen;
         $('#jump-spot-btn').setAttribute('aria-expanded', String(nextOpen));
         if (nextOpen) $('#jump-spot-query').focus();
       };
       $('#jump-spot-query').oninput = (e) => renderJumpMenu(e.target.value);
+      $('#jump-cat-pills').querySelectorAll('[data-jcat]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          activeJumpCat = btn.dataset.jcat;
+          $('#jump-cat-pills').querySelectorAll('[data-jcat]').forEach((b) => b.classList.toggle('on', b === btn));
+          renderJumpMenu($('#jump-spot-query').value);
+        };
+      });
 
-      $('#zoom-plus').onclick = () => map.zoomIn({ duration: motion ? 280 : 0 });
-      $('#zoom-minus').onclick = () => map.zoomOut({ duration: motion ? 280 : 0 });
-      $('#turn').onclick = () => {
-        stopAutoOrbit();
-        map.rotateTo(map.getBearing() + 45, { duration: motion ? 450 : 0 });
+      // Layers & Visuals Popover
+      $('#layers-btn').onclick = (e) => {
+        e.stopPropagation();
+        const menu = $('#layers-menu');
+        $('#jump-spot-menu').hidden = true;
+        $('#jump-spot-btn').setAttribute('aria-expanded', 'false');
+        const nextOpen = menu.hidden;
+        menu.hidden = !nextOpen;
+        $('#layers-btn').setAttribute('aria-expanded', String(nextOpen));
       };
-      $('#overview').onclick = () => fit();
-      $('#dimension').onclick = () => {
-        stopAutoOrbit();
-        is3d = !is3d;
-        const btn = $('#dimension');
-        btn.classList.toggle('on', !is3d);
-        btn.setAttribute('aria-pressed', String(!is3d));
-        btn.textContent = is3d ? 'Top view' : '3D view';
-        map.easeTo({ pitch: is3d ? 58 : 0, bearing: is3d ? 22 : 0, duration: motion });
+      $('#lyr-buildings').onchange = (e) => {
+        const show = e.target.checked;
+        if (map.getLayer('sundan-3d-buildings')) {
+          map.setLayoutProperty('sundan-3d-buildings', 'visibility', show ? 'visible' : 'none');
+        }
+        if (map.getLayer('buildings-mid')) {
+          map.setLayoutProperty('buildings-mid', 'visibility', show ? 'visible' : 'none');
+        }
       };
-      $('#orbit-btn').onclick = () => setAutoOrbit(!autoOrbitRaf);
-      $('#sat-btn').onclick = () => {
-        satelliteActive = !satelliteActive;
-        const btn = $('#sat-btn');
-        btn.classList.toggle('on', satelliteActive);
-        btn.setAttribute('aria-pressed', String(satelliteActive));
+      $('#lyr-living').onchange = (e) => {
+        const show = e.target.checked;
+        livingCityLayer?.setVisible?.(show);
+        if (map.getLayer('sundan-3d-living')) {
+          map.setLayoutProperty('sundan-3d-living', 'visibility', show ? 'visible' : 'none');
+        }
+      };
+      $('#lyr-route').onchange = (e) => {
+        routeVisible = e.target.checked;
+        const vis = routeVisible ? 'visible' : 'none';
+        for (const id of ['order', 'done-path', 'leg-glow', 'outline', 'trip']) {
+          if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+        }
+        markers.forEach((m) => (m.hidden = !routeVisible));
+        if (routeVisible) placeLabels();
+      };
+      $('#lyr-labels').onchange = (e) => {
+        const vis = e.target.checked ? 'visible' : 'none';
+        for (const id of ['landmark-labels', 'landmark-dots']) {
+          if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+        }
+      };
+      $('#lyr-sat').onchange = (e) => {
+        satelliteActive = e.target.checked;
         if (map.getLayer('satellite-imagery')) {
           map.setLayoutProperty('satellite-imagery', 'visibility', satelliteActive ? 'visible' : 'none');
         }
         applyLightingFrame(currentWarmth, currentNight);
       };
 
-      // Pause dynamic living-city VBO uploads during pan/pinch on mobile GPUs so camera stays 60fps
-      map.on('movestart', () => {
-        livingCityLayer?.setInteracting?.(true);
+      // Guided Showcase Tour & Orbit
+      $('#tour-btn').onclick = () => (tourActive ? stopGuidedTour() : startGuidedTour());
+      $('#tour-next').onclick = () => stepGuidedTour(tourIdx + 1);
+      $('#tour-stop').onclick = () => stopGuidedTour();
+      $('#orbit-btn').onclick = () => {
+        stopGuidedTour();
+        setAutoOrbit(!autoOrbitRaf);
+      };
+
+      // Right Camera Controls Capsule
+      $('#zoom-plus').onclick = () => map.zoomIn({ duration: motion ? 280 : 0 });
+      $('#zoom-minus').onclick = () => map.zoomOut({ duration: motion ? 280 : 0 });
+      $('#turn').onclick = () => {
+        stopAutoOrbit();
+        map.rotateTo(map.getBearing() + 45, { duration: motion ? 420 : 0 });
+      };
+      $('#turn').ondblclick = () => {
+        stopAutoOrbit();
+        map.rotateTo(0, { duration: motion ? 420 : 0 });
+      };
+      $('#dimension').onclick = () => {
+        stopAutoOrbit();
+        is3d = !is3d;
+        const btn = $('#dimension');
+        btn.classList.toggle('on', !is3d);
+        btn.setAttribute('aria-pressed', String(!is3d));
+        map.easeTo({ pitch: is3d ? 58 : 0, bearing: is3d ? 24 : 0, duration: motion });
+      };
+      $('#overview').onclick = () => fit();
+
+      // Hover cursor affordance on interactive 3D landmark labels
+      for (const lid of ['landmark-labels', 'landmark-dots']) {
+        map.on('mouseenter', lid, () => (map.getCanvas().style.cursor = 'pointer'));
+        map.on('mouseleave', lid, () => (map.getCanvas().style.cursor = ''));
+      }
+
+      map.on('movestart', () => livingCityLayer?.setInteracting?.(true));
+      map.on('dragstart', () => {
+        stopAutoOrbit();
+        stopGuidedTour();
       });
-      map.on('dragstart', stopAutoOrbit);
       map.on('pitchstart', stopAutoOrbit);
       map.on('move', () => {
         scheduleLabels();
@@ -1252,15 +1807,16 @@ export function openMap(t, selected, plan) {
         livingCityLayer?.setInteracting?.(false);
         placeLabels();
         syncCompass();
+        updateTelemetry();
       });
 
-      // Tap any 3D tourist landmark, landmark label, or 3D building!
+      // Click any 3D tourist landmark, label, or procedural 3D building
       map.on('click', (e) => {
-        if (!$('#jump-spot-menu').hidden) {
-          $('#jump-spot-menu').hidden = true;
-          $('#jump-spot-btn').setAttribute('aria-expanded', 'false');
-        }
-        // 1. Check landmark label / dot click
+        $('#jump-spot-menu').hidden = true;
+        $('#jump-spot-btn').setAttribute('aria-expanded', 'false');
+        $('#layers-menu').hidden = true;
+        $('#layers-btn').setAttribute('aria-expanded', 'false');
+
         const labelHits = map.queryRenderedFeatures(e.point, { layers: ['landmark-labels', 'landmark-dots'] });
         if (labelHits.length) {
           const id = labelHits[0].properties?.id;
@@ -1270,16 +1826,14 @@ export function openMap(t, selected, plan) {
             return;
           }
         }
-        // 2. Check custom WebGL 3D landmark mesh raycast
         const hitLm = landmarkLayer?.pickLandmarkAtPoint(e.point);
         if (hitLm) {
           flyToLandmark(hitLm, true);
           return;
         }
-        // 3. Highlight clicked procedural 3D architectural building
         const bHit = cityBuildingsLayer?.pickBuildingAtPoint(e.point, e.lngLat);
         cityBuildingsLayer?.setSelectedBuilding(bHit ? bHit.id : null, { soft: true });
-        closeSpotDrawer();
+        closeSpotInspector();
       });
 
       map.on('load', () => {
@@ -1290,6 +1844,7 @@ export function openMap(t, selected, plan) {
         }
         placeLabels();
         syncCompass();
+        updateTelemetry();
       });
 
       positions.forEach((pos, k) => {
@@ -1325,24 +1880,33 @@ export function openMap(t, selected, plan) {
       } catch {
         if (!disposed) {
           host.innerHTML = '<div class="empty">Map data unavailable. Use the stop list below.</div>';
-          $('.map-buttons').hidden = true;
-          $('.map-floating-top').hidden = true;
-          $('.light-pill').hidden = true;
+          $('.hud-camera').hidden = true;
+          $('.hud-areas').hidden = true;
+          $('.hud-tools').hidden = true;
         }
       }
     }
   }
 
   const onKeyDown = (e) => {
+    const tag = e.target?.tagName;
     if (e.key === 'Escape') {
-      const menu = $('#jump-spot-menu');
-      if (menu && !menu.hidden) {
-        menu.hidden = true;
+      if (!$('#layers-menu').hidden) {
+        $('#layers-menu').hidden = true;
+        $('#layers-btn')?.setAttribute('aria-expanded', 'false');
+      } else if (!$('#jump-spot-menu').hidden) {
+        $('#jump-spot-menu').hidden = true;
         $('#jump-spot-btn')?.setAttribute('aria-expanded', 'false');
+      } else if (tourActive) {
+        stopGuidedTour();
       } else {
-        closeSpotDrawer();
+        closeSpotInspector();
       }
+      return;
     }
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === 'ArrowRight' && index < stops.length - 1) choose(index + 1);
+    else if (e.key === 'ArrowLeft' && index > 0) choose(index - 1);
   };
   document.addEventListener('keydown', onKeyDown);
 
@@ -1350,7 +1914,9 @@ export function openMap(t, selected, plan) {
 
   return () => {
     disposed = true;
+    delete document.body.dataset.atmosphere;
     document.removeEventListener('keydown', onKeyDown);
+    stopGuidedTour();
     stopAutoOrbit();
     cancelAnimationFrame(rafId);
     cancelAnimationFrame(lightingAnimRaf);
