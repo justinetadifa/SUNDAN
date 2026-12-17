@@ -164,60 +164,138 @@ function renderBreakdownBar(cats, totalGroup) {
     .join('')}</div>`;
 }
 
+function miniRouteSvg(stops) {
+  const pts = stops
+    .map((s) => [Number(s.place?.longitude), Number(s.place?.latitude)])
+    .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  if (pts.length < 2) return '';
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const minX = Math.min(...xs),
+    maxX = Math.max(...xs),
+    minY = Math.min(...ys),
+    maxY = Math.max(...ys);
+  const spanX = Math.max(0.001, maxX - minX);
+  const spanY = Math.max(0.001, maxY - minY);
+  const mapped = pts.map(([x, y]) => [
+    12 + ((x - minX) / spanX) * 96,
+    46 - ((y - minY) / spanY) * 34,
+  ]);
+  const d = mapped
+    .map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
+    .join(' ');
+  const first = mapped[0];
+  const last = mapped[mapped.length - 1];
+  return `<svg class="mini-route-svg" viewBox="0 0 120 56" aria-hidden="true">
+    <path d="${d}" fill="none" stroke="rgba(255,107,43,0.26)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="#FF6B2B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${mapped
+      .slice(1, -1)
+      .map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#0E1D2F" opacity="0.45"/>`)
+      .join('')}
+    <circle cx="${first[0].toFixed(1)}" cy="${first[1].toFixed(1)}" r="3.4" fill="#0A7B74" stroke="#fff" stroke-width="1.4"/>
+    <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.2" fill="#FF6B2B" stroke="#fff" stroke-width="1.6"/>
+  </svg>`;
+}
+
 export function detail(t, backHash = '#home') {
   const plan = db.plans.find((p) => p.trip_id === t.id);
   const bd = t.breakdown || breakdownByCategory(t.stops, t.travelers).categories;
+  const verifiedStops = t.stops.filter((s) => s.price_status === 'reviewed').length;
   let last = 0;
   return `<div class="detail">
-    <div class="detail-hero"><img src="${cover(t.cover)}" alt="" decoding="async">
-      <div class="detail-controls"><a href="${esc(backHash)}" class="circle" aria-label="Back">${i('ArrowLeft')}</a>
-       <button data-share class="circle" aria-label="Copy link">${i('Share2', 19)}</button>${mark(t.id)}</div>
-      <div class="detail-copy"><span class="row">${i('MapPin', 16)} San Juan, La Union · ${days(t)}</span>
-       <h1>${esc(t.title)}</h1><div class="author">${face(t.handle)} ${esc(t.handle)} · ${dateLabel(t.started_on)}</div></div>
+    <div class="detail-top-bar">
+      <a href="${esc(backHash)}" class="glass-circle" aria-label="Back">${i('ArrowLeft', 18)}</a>
+      <span class="detail-top-title">Trip Details</span>
+      <div class="row detail-top-right">
+        <button data-share class="glass-circle" aria-label="Copy link">${i('Share2', 17)}</button>
+        ${mark(t.id)}
+      </div>
     </div>
+
+    <div class="detail-stage">
+      <span class="detail-ghost-word" aria-hidden="true">SAN JUAN</span>
+      <div class="detail-hero">
+        <img src="${cover(t.cover)}" alt="" decoding="async">
+        <div class="detail-copy">
+          <span class="row detail-kicker">${i('MapPin', 14)} Urbiztondo · ${days(t)}</span>
+          <h1>${esc(t.title)}</h1>
+          <div class="author">${face(t.handle)} ${esc(t.handle)} · ${dateLabel(t.started_on)}</div>
+        </div>
+      </div>
+      <a href="#map/${t.id}" class="stage-3d-pill" aria-label="Open trip in 3D map">${i('Box', 14)} 3D View</a>
+    </div>
+
     <div class="detail-body">
-    <div class="summary">
-      <div><small>${t.is_demo ? 'Demo estimate' : 'Past cost'} · ${t.travelers} pax</small>
-      <h2>${t.summary.missing ? 'Budget incomplete' : pesos(t.summary.perPerson) + ' <small>/ person</small>'}</h2>
-      <small>${t.summary.missing ? `${pesos(t.summary.group)} known subtotal · ${t.summary.missing} withheld` : `${pesos(t.summary.group)} group total`}</small></div>
-      <a href="#map/${t.id}" class="btn soft">${i('Box', 18)} 3D replay</a>
+      <div class="detail-pill-row">
+        <span>Destination</span>
+        <strong>San Juan, La Union</strong>
+      </div>
+
+      <a href="#map/${t.id}" class="route-preview-card">
+        <div class="between route-card-head">
+          <span class="bento-label">Route Preview</span>
+          <span class="route-card-meta">${t.stops.length} stops · ${days(t)} ${i('ArrowUpRight', 15)}</span>
+        </div>
+        <div class="between route-card-main">
+          <div>
+            <strong class="route-big-price">${t.summary.missing ? 'Incomplete' : pesos(t.summary.perPerson)}</strong>
+            <small>${t.summary.missing ? `${t.summary.missing} price withheld` : 'est. per person'}</small>
+          </div>
+          ${miniRouteSvg(t.stops)}
+        </div>
+      </a>
+
+      <div class="spec-sheet" aria-label="Trip specifications">
+        <div class="spec-row"><span>Traveler</span><strong>@${esc(t.handle)}</strong></div>
+        <div class="spec-row"><span>Group Size</span><strong>${t.travelers} ${t.travelers === 1 ? 'person' : 'travelers'}</strong></div>
+        <div class="spec-row"><span>Group Total</span><strong>${pesos(t.summary.group)}</strong></div>
+        <div class="spec-row"><span>Verification</span><strong>${t.is_demo ? 'Demo estimate' : verifiedStops ? `${verifiedStops} receipt${verifiedStops > 1 ? 's' : ''} verified` : 'Traveler reported'}</strong></div>
+      </div>
+
+      ${
+        bd.length
+          ? `<div class="detail-mix">${renderBreakdownBar(bd, t.summary.group)}
+             <div class="mix-pills">${bd
+               .map(
+                 (c) =>
+                   `<span class="mix-pill ${esc(c.key)}">${i(categories[c.key]?.[1] || 'CircleDot', 13)} ${categories[c.key]?.[0] || c.key} <b>${c.missing && !c.group ? 'Pending' : pesos(c.perPerson)}</b></span>`,
+               )
+               .join('')}</div></div>`
+          : ''
+      }
+
+      <p class="detail-story">${esc(t.story)}</p>
+      <aside class="notice">${i('Info', 16)}<span>${t.is_demo ? 'Sample prices only. No rates or reservations are confirmed.' : 'Past expenses only. Confirm the total with each provider for your dates.'}</span></aside>
+
+      <div class="section-title"><h2>Itinerary</h2><span>${t.stops.length} stops</span></div>
+      ${t.stops
+        .map((s) => {
+          const heading = s.day_no !== last ? `<div class="day">Day ${s.day_no}</div>` : '';
+          last = s.day_no;
+          const isAuthor = db.user?.id === t.author_id && !t.is_demo;
+          const catKey = s.place?.category || 'other';
+          const reviewNote =
+            s.last_review_note && ['flagged', 'reviewed'].includes(s.price_status)
+              ? `<div class="review-note ${s.price_status === 'flagged' ? 'is-flag' : ''}">${i(s.price_status === 'flagged' ? 'CircleAlert' : 'ShieldCheck', 14)}<span>${s.price_status === 'flagged' ? 'Reviewer note: ' : 'Verified: '}${esc(s.last_review_note)}</span></div>`
+              : '';
+          return `${heading}<article class="stop">
+          <a class="dot ${esc(catKey)}" href="#map/${t.id}/${s.id}" aria-label="Map stop ${s.position}">${s.position}</a>
+          <div class="stop-inner"><div class="between"><h3>${esc(s.title)}</h3><strong>${s.amount_php === null ? 'Pending' : pesos(toCentavos(s.amount_php))}</strong></div>
+          <div class="between sub"><span>${esc(s.place?.name || '')}</span><span>${s.basis === 'each' ? 'each' : 'per unit · up to ' + s.capacity}</span></div>
+          ${s.note ? `<p>${esc(s.note)}</p>` : ''}
+          ${reviewNote}
+          <div class="between stop-meta"><div class="row stop-tags"><span class="tag ${s.price_status}">${statusLabel[s.price_status]}</span>${s.revision_count > 0 ? `<span class="tag revised">Updated ${s.revision_count}×</span>` : ''}</div>
+          <div class="row stop-actions">${isAuthor ? `<button data-correct="${s.id}" class="text-link">Correct</button>` : ''}${isAuthor && ['reported', 'flagged'].includes(s.price_status) ? `<button data-proof="${s.id}" class="text-link">Attach receipt</button>` : ''}</div></div></div></article>`;
+        })
+        .join('')}
+
+      <div class="detail-dual-bar stick">
+        <a href="#map/${t.id}" class="btn orange-cta">${i('Box', 17)} Explore 3D</a>
+        <a href="#plan/${t.id}" class="btn white-cta">${i(plan ? 'Pencil' : 'Copy', 16)} ${plan ? 'Edit plan' : 'Copy trip'}</a>
+      </div>
     </div>
-    ${
-      bd.length
-        ? `<div class="detail-mix">${renderBreakdownBar(bd, t.summary.group)}
-           <div class="mix-pills">${bd
-             .map(
-               (c) =>
-                 `<span class="mix-pill ${esc(c.key)}">${i(categories[c.key]?.[1] || 'CircleDot', 13)} ${categories[c.key]?.[0] || c.key} <b>${c.missing && !c.group ? 'Pending' : pesos(c.perPerson)}</b></span>`,
-             )
-             .join('')}</div></div>`
-        : ''
-    }
-    <p>${esc(t.story)}</p>
-    <aside class="notice">${i('Info', 17)}<span>${t.is_demo ? 'Sample prices only. No rates or reservations are confirmed.' : 'Past expenses only. Confirm the total with each provider for your dates.'}</span></aside>
-    <div class="section-title"><h2>Itinerary</h2><span>${t.stops.length} stops</span></div>
-    ${t.stops
-      .map((s) => {
-        const heading = s.day_no !== last ? `<div class="day">Day ${s.day_no}</div>` : '';
-        last = s.day_no;
-        const isAuthor = db.user?.id === t.author_id && !t.is_demo;
-        const catKey = s.place?.category || 'other';
-        const reviewNote =
-          s.last_review_note && ['flagged', 'reviewed'].includes(s.price_status)
-            ? `<div class="review-note ${s.price_status === 'flagged' ? 'is-flag' : ''}">${i(s.price_status === 'flagged' ? 'CircleAlert' : 'ShieldCheck', 14)}<span>${s.price_status === 'flagged' ? 'Reviewer note: ' : 'Verified: '}${esc(s.last_review_note)}</span></div>`
-            : '';
-        return `${heading}<article class="stop">
-        <a class="dot ${esc(catKey)}" href="#map/${t.id}/${s.id}" aria-label="Map stop ${s.position}">${s.position}</a>
-        <div class="stop-inner"><div class="between"><h3>${esc(s.title)}</h3><strong>${s.amount_php === null ? 'Pending' : pesos(toCentavos(s.amount_php))}</strong></div>
-        <div class="between sub"><span>${esc(s.place?.name || '')}</span><span>${s.basis === 'each' ? 'each' : 'per unit · up to ' + s.capacity}</span></div>
-        ${s.note ? `<p>${esc(s.note)}</p>` : ''}
-        ${reviewNote}
-        <div class="between stop-meta"><div class="row stop-tags"><span class="tag ${s.price_status}">${statusLabel[s.price_status]}</span>${s.revision_count > 0 ? `<span class="tag revised">Updated ${s.revision_count}×</span>` : ''}</div>
-        <div class="row stop-actions">${isAuthor ? `<button data-correct="${s.id}" class="text-link">Correct</button>` : ''}${isAuthor && ['reported', 'flagged'].includes(s.price_status) ? `<button data-proof="${s.id}" class="text-link">Attach receipt</button>` : ''}</div></div></div></article>`;
-      })
-      .join('')}
-    <div class="buttons stick"><a href="#plan/${t.id}" class="btn primary">${i(plan ? 'Pencil' : 'Copy', 18)} ${plan ? 'Edit my plan' : 'Copy this trip'} ${i('ArrowRight', 18)}</a></div>
-    </div></div>`;
+  </div>`;
 }
 
 export function planner(t, preview = null) {

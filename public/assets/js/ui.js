@@ -100,41 +100,187 @@ export function nav(page, id) {
     .join('');
 }
 
+function manilaGreeting() {
+  try {
+    const h = Number(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Manila',
+        hour: 'numeric',
+        hour12: false,
+      }).format(new Date()),
+    );
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  } catch {
+    return 'Welcome back';
+  }
+}
+
+function dotMatrixSvg() {
+  // Ascending architectural dot-matrix chart (10 cols x 7 rows) mirroring clean telemetry visual
+  const heights = [1, 1, 2, 2, 3, 4, 5, 6, 7, 6];
+  const dots = [];
+  for (let c = 0; c < 10; c++) {
+    for (let r = 0; r < 7; r++) {
+      const rowFromBottom = 6 - r;
+      const active = rowFromBottom < heights[c];
+      const peak = active && c >= 7 && rowFromBottom >= heights[c] - 2;
+      const fill = peak ? '#FF6B2B' : active ? '#14263B' : '#DCE7F4';
+      const cx = 5 + c * 11.5;
+      const cy = 5 + r * 9.5;
+      dots.push(`<circle cx="${cx}" cy="${cy}" r="2.6" fill="${fill}"/>`);
+    }
+  }
+  return `<svg class="dot-matrix" viewBox="0 0 114 68" aria-hidden="true">${dots.join('')}</svg>`;
+}
+
+export function tripRowCard(t) {
+  const pct = Math.min(100, Math.max(24, Math.round((t.stops.length / 10) * 100)));
+  return `<article class="trip-row">
+    <a href="#trip/${t.id}" class="trip-row-link">
+      <div class="trip-thumb">
+        <img src="${cover(t.cover)}" alt="" loading="lazy" decoding="async">
+        <span class="trip-thumb-tag">${days(t)}</span>
+      </div>
+      <div class="trip-row-body">
+        <div class="trip-row-head">
+          <h3>${esc(t.title)}</h3>
+        </div>
+        <div class="trip-row-status">
+          <span class="status-dot ${t.is_demo ? 'demo' : 'live'}"></span>
+          <span>${esc(t.handle)} · ${t.is_demo ? 'Demo route' : 'Verified report'}</span>
+        </div>
+        <div class="trip-mini-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        <div class="trip-row-meta">
+          <div><small>PER PERSON</small><strong>${priceTitle(t)}</strong></div>
+          <div class="align-end"><small>STOPS</small><strong>${t.stops.length} stops</strong></div>
+        </div>
+      </div>
+    </a>
+    ${mark(t.id)}
+  </article>`;
+}
+
 export function home() {
+  const totalStops = db.trips.reduce((acc, tr) => acc + tr.stops.length, 0);
+  const priced = db.trips.filter((tr) => !tr.summary.missing && tr.summary.perPerson > 0);
+  const avgPerPerson = priced.length
+    ? Math.round(priced.reduce((sum, tr) => sum + tr.summary.perPerson, 0) / priced.length)
+    : 0;
+  const avgShort = avgPerPerson
+    ? avgPerPerson >= 100000
+      ? '₱' + (avgPerPerson / 100000).toFixed(1) + 'k'
+      : pesos(avgPerPerson)
+    : 'Live';
+  const rows = db.trips.slice(0, 4).map(tripRowCard).join('');
   const cards = db.trips.slice(0, 4).map(card).join('');
   return `<div class="home-grid">
-    <header class="home-head">
-      <div class="mast"><a href="#profile" aria-label="Profile">${face(db.user?.handle)}</a>${logo}
-        <button aria-label="Menu" class="plain" data-menu>${i('Menu', 24)}</button></div>
-      <div class="search"><a href="#discover" class="row">${i('Search', 21)} <span>Search trips, cafés, stays…</span></a>
-       <button aria-label="Filter trips" class="square" data-filter>${i('SlidersHorizontal', 18)}</button></div>
+    <header class="sky-mast">
+      <a href="#profile" class="sky-user" aria-label="Profile">
+        ${face(db.user?.handle)}
+        <div>
+          <span class="sky-greet">${manilaGreeting()}</span>
+          <strong>${db.user ? '@' + esc(db.user.handle) : 'San Juan Explorer'}</strong>
+        </div>
+      </a>
+      <div class="sky-mast-actions">
+        <a href="#discover" class="glass-circle" aria-label="Search trips">${i('Search', 18)}</a>
+        <button aria-label="Menu" class="glass-circle has-dot" data-menu>${i('Menu', 18)}</button>
+      </div>
     </header>
-    <div class="tiles">${['stay', 'food', 'surf', 'ride'].map((key) => `<a href="#discover/${key}" class="tile ${key}"><span>${i(categories[key][1], 25)}</span>${categories[key][0]}</a>`).join('')}</div>
-    <section class="destination">
+
+    <section class="sky-hero-head">
+      <div class="between sky-title-row">
+        <h1>San Juan</h1>
+        <a href="#map/1" class="sky-live-chip">${i('MapPin', 13)} La Union 3D</a>
+      </div>
+      <nav class="sky-tabs" aria-label="Explore categories">
+        <a href="#discover" class="sky-tab on">Overview</a>
+        ${['stay', 'food', 'surf', 'ride']
+          .map((key) => `<a href="#discover/${key}" class="sky-tab">${categories[key][0]}</a>`)
+          .join('')}
+      </nav>
+    </section>
+
+    <section class="sky-bento" aria-label="San Juan travel overview">
+      <a href="#discover" class="bento-card bento-tall">
+        <div class="bento-top">
+          <span class="bento-label">Community Trips</span>
+          <strong class="bento-num">${db.trips.length}</strong>
+        </div>
+        ${dotMatrixSvg()}
+        <span class="bento-foot">${totalStops} mapped stops</span>
+      </a>
+      <div class="bento-col">
+        <a href="#map/1" class="bento-card bento-compact">
+          <span class="bento-label">3D Landmarks</span>
+          <strong class="bento-num">18</strong>
+          <span class="bento-foot">Urbiztondo & Town</span>
+        </a>
+        <a href="#map/1" class="bento-card bento-orange">
+          <div class="between">
+            <span class="bento-label">Avg / Person</span>
+            <span class="bento-arrow">${i('ArrowUpRight', 15)}</span>
+          </div>
+          <strong class="bento-num">${avgShort}</strong>
+          <span class="bento-foot">Explore 3D Map</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="destination desktop-hero">
       <img alt="The coast of San Juan, La Union at sunset" src="${cover('sky')}" fetchpriority="high" decoding="async">
       <div class="dest-copy">
-       <div class="row pin">${i('MapPin', 16)} La Union, Philippines</div><h1>San Juan</h1>
+       <div class="row pin">${i('MapPin', 16)} La Union, Philippines</div><h2>San Juan Coast</h2>
       </div>
       <div class="dest-bottom">
         <a href="#discover" class="stack">${face('Tino')}${face('Maya')}<span>${db.trips.length} itineraries</span></a>
         <a href="#map/1" class="white-btn">${i('Box', 18)} Explore in 3D <b>${i('ArrowUpRight', 18)}</b></a>
       </div>
     </section>
+
     <section class="highlights">
-      <div class="section-title"><h2>Trips to follow</h2><a href="#discover" class="text-link">See all ${i('ChevronRight', 15)}</a></div>
-      <div class="rail">${cards}</div>
+      <div class="section-title">
+        <h2>San Juan Trips</h2>
+        <div class="row sky-list-actions">
+          <button type="button" class="glass-circle sm" data-filter aria-label="Filter trips">${i('SlidersHorizontal', 16)}</button>
+          <a href="#discover" class="text-link">See all ${i('ChevronRight', 15)}</a>
+        </div>
+      </div>
+      <div class="trip-rows-mobile">${rows}</div>
+      <div class="rail desktop-rail">${cards}</div>
     </section>
-    <section class="share-call"><div>${face('Maya')} <div><h3>Been to Elyu?</h3><p>Share your route and what you spent.</p></div></div>
-      <a class="circle" aria-label="Share your trip" href="#create">${i('ArrowRight')}</a></section>
-    </div>`;
+
+    <section class="share-call">
+      <div>${face('Maya')} <div><h3>Been to Elyu?</h3><p>Share your route and what you spent.</p></div></div>
+      <a class="circle" aria-label="Share your trip" href="#create">${i('ArrowRight')}</a>
+    </section>
+  </div>`;
 }
 
 export function welcome() {
   return `<section class="welcome">
-    <div>${logo}<p>San Juan · La Union</p></div>
-    <h1>Someone’s memory.<br>Your next adventure.</h1>
-    <div><a class="white-btn" href="#home">Start exploring <b>${i('ArrowRight')}</b></a>
-    <a class="skip" href="#map/1">Go straight to the map</a></div>
+    <div class="welcome-top">
+      <span class="welcome-brand">${logo}</span>
+      <a class="welcome-skip" href="#map/1">Skip</a>
+    </div>
+    <div class="welcome-copy">
+      <div class="welcome-mark" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+          <path d="M4 22Q12 8 22 14T34 11Q29 25 18 20T4 22Z" fill="#FFFFFF"/>
+          <circle cx="27" cy="10" r="3.5" fill="#FF6B2B"/>
+        </svg>
+      </div>
+      <h1>Someone’s memory.<br>Your next adventure.</h1>
+      <p>Real San Juan, La Union itineraries, honest budgets, and interactive 3D exploration.</p>
+    </div>
+    <div class="welcome-cta-wrap">
+      <a class="go-capsule" href="#home" aria-label="Start exploring SUNDAN">
+        <span class="go-chevrons" aria-hidden="true">${i('ChevronUp', 16)}${i('ChevronUp', 16)}</span>
+        <span class="go-orb">Go</span>
+      </a>
+    </div>
   </section>`;
 }
 export function profile() {

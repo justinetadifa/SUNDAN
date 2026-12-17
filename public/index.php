@@ -8,7 +8,7 @@ header("Content-Security-Policy: default-src 'self'; img-src 'self' blob: data: 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f4f5ef">
+  <meta name="theme-color" content="#89c1f8">
   <title>SUNDAN · San Juan, La Union</title>
   <link rel="icon" href="assets/images/wave.svg" type="image/svg+xml">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/vendor/inter.woff2">

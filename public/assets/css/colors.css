@@ -3,19 +3,22 @@
    reaches the booking screens, character badges and map together. */
 
 :root {
-  --sundan-ink: #102C3A;
-  --sundan-teal: #006D68;
-  --sundan-sunset: #FF7847;
+  --sundan-ink: #0E1D2F;
+  --sundan-teal: #0A7B74;
+  --sundan-sunset: #FF6B2B;
+  --sundan-sunset-hi: #FF884B;
+  --sundan-sky: #83BDF8;
+  --sundan-sky-soft: #EBF4FE;
   --sundan-sea-glass: #A9E7DC;
-  --sundan-shell: #FFF9EF;
+  --sundan-shell: #F6F9FE;
 
   /* Reading and booking */
   --sundan-page: var(--sundan-shell);
   --sundan-text: var(--sundan-ink);
   --sundan-link: var(--sundan-teal);
-  --sundan-action: var(--sundan-teal);
-  --sundan-on-action: var(--sundan-shell);
-  --sundan-action-hover: var(--sundan-ink);
+  --sundan-action: var(--sundan-sunset);
+  --sundan-on-action: #FFFFFF;
+  --sundan-action-hover: #E8561A;
   --sundan-selection: var(--sundan-sea-glass);
   --sundan-on-selection: var(--sundan-ink);
 
@@ -27,9 +30,9 @@
   --sundan-route: var(--sundan-sunset);
   --sundan-route-outline: var(--sundan-ink);
   --sundan-pin: var(--sundan-teal);
-  --sundan-pin-label: var(--sundan-shell);
+  --sundan-pin-label: #FFFFFF;
   --sundan-active-pin: var(--sundan-sunset);
-  --sundan-active-pin-label: var(--sundan-ink);
+  --sundan-active-pin-label: #FFFFFF;
 }
 
 /* Optional classes. Keep the orange route outlined against land and water.
