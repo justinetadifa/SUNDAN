@@ -1229,7 +1229,7 @@ body[data-page='map'] #page {
 }
 .map-buttons {
   position: absolute;
-  top: 14px;
+  top: 58px;
   right: 11px;
   display: grid;
   gap: 5px;
@@ -2048,5 +2048,294 @@ dialog[open] {
 @media (min-width: 1020px) {
   .dock-progress {
     margin: 0 -25px;
+  }
+}
+
+/* 3D Coastal Atlas controls: 3-mode lighting pill, glassmorphic area pills, Jump to spot menu & Tourist Spot Drawer */
+.light-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f0f3f1;
+  flex: none;
+}
+.light-pill button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background-color 0.16s, color 0.16s, box-shadow 0.16s;
+}
+.light-pill button.on {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 2px 7px rgba(16, 44, 58, 0.14);
+}
+.light-pill button[data-light='golden'].on {
+  color: #e05e28;
+}
+.light-pill button[data-light='night'].on {
+  background: var(--ink);
+  color: #ffd984;
+}
+
+.map-floating-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.map-floating-top > * {
+  pointer-events: auto;
+}
+.jump-wrap {
+  position: relative;
+  flex: none;
+}
+.area-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  flex: 1;
+}
+.area-pills::-webkit-scrollbar {
+  display: none;
+}
+.glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 660;
+  white-space: nowrap;
+  flex: none;
+  box-shadow: 0 3px 12px rgba(16, 44, 58, 0.14), 0 0 0 1px rgba(16, 44, 58, 0.06);
+  transition: background-color 0.16s, color 0.16s, transform 0.16s;
+}
+.glass-pill.on {
+  background: var(--ink);
+  color: #fff;
+}
+.jump-pill {
+  background: #fff;
+  color: var(--ink);
+  padding: 0 11px;
+}
+.jump-pill .ic:first-child {
+  color: var(--orange);
+}
+.jump-spot-menu {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  width: min(296px, calc(100vw - 24px));
+  max-height: min(320px, 48vh);
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(16px);
+  border-radius: 18px;
+  padding: 10px;
+  box-shadow: 0 12px 32px rgba(16, 44, 58, 0.22), 0 0 0 1px rgba(16, 44, 58, 0.08);
+  z-index: 12;
+}
+.jump-spot-menu input[type='search'] {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1px solid #dce3df;
+  background: #f7f9f7;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.jump-spot-list {
+  overflow-y: auto;
+  display: grid;
+  gap: 3px;
+}
+.jump-group-title {
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--teal);
+  padding: 6px 6px 2px;
+}
+.jump-item {
+  display: grid;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 10px;
+  gap: 1px;
+}
+.jump-item:hover {
+  background: #eef6f4;
+}
+.jump-item strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+.jump-item small {
+  font-size: 11px;
+}
+.jump-empty {
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 13px;
+}
+
+/* Rich Tourist Spot Detail Drawer inside the 3D Map viewport */
+@keyframes spotSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.spot-drawer {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  max-width: 410px;
+  max-height: min(68%, 340px);
+  overflow-y: auto;
+  z-index: 9;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(16px);
+  border-radius: 20px;
+  padding: 14px 15px;
+  display: grid;
+  gap: 10px;
+  box-shadow: 0 14px 36px rgba(16, 44, 58, 0.24), 0 0 0 1px rgba(16, 44, 58, 0.08);
+  animation: spotSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.spot-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.spot-drawer-head h3 {
+  margin-top: 5px;
+  font-size: 17px;
+}
+.spot-drawer-head .tag {
+  background: var(--wash, var(--pale));
+  color: var(--tone, var(--teal));
+}
+.spot-close {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+}
+.spot-vibes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.spot-vibes span {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #edf6f4;
+  color: #095c57;
+}
+.spot-summary {
+  font-size: 13px;
+  line-height: 1.48;
+  color: #36494c;
+}
+.spot-facts {
+  display: grid;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: #f6f8f6;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.spot-facts > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  line-height: 1.4;
+}
+.spot-facts .ic {
+  color: var(--teal);
+  margin-top: 2px;
+}
+.spot-trips {
+  display: grid;
+  gap: 6px;
+}
+.spot-trip-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.spot-trip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fff1e8;
+  color: #a93c14;
+  font-size: 12px;
+  font-weight: 650;
+}
+.spot-drawer-actions {
+  display: flex;
+  gap: 8px;
+}
+.spot-drawer-actions .btn {
+  flex: 1;
+  min-height: 40px;
+  font-size: 13.5px;
+  padding: 0 12px;
+}
+.dock-links {
+  gap: 10px;
+  flex: none;
+}
+@media (max-width: 369px) {
+  .light-pill button {
+    width: 30px;
+    height: 30px;
+  }
+  .glass-pill {
+    height: 33px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot-drawer {
+    animation: none !important;
   }
 }

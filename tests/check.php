@@ -40,10 +40,13 @@ try {
         WHERE (s.price_status='pending') <> (e.stop_id IS NOT NULL)") === 0, 'Review queue is consistent');
     $assets = __DIR__.'/../public/assets/';
     foreach (['images/sky.jpg','images/tide.jpg','images/dusk.jpg','images/surf.jpg','images/amber.jpg',
-              'images/characters.png','vendor/maplibre-gl.css','vendor/maplibre-gl.js','vendor/dm-sans.woff2'] as $file) {
+              'images/characters.png','images/avatar-tino.webp','images/avatar-maya.webp',
+              'vendor/maplibre-gl.css','vendor/maplibre-gl.js','vendor/dm-sans.woff2',
+              'map-engine/map-data.js','map-engine/city-buildings.js','map-engine/landmarks.js',
+              'map-engine/sanjuan-landmarks.js','map-engine/living-city.js'] as $file) {
         if (!is_readable($assets.$file)) throw new RuntimeException('Missing '.$file);
     }
-    verify(true,'Images, map engine and font are present');
+    verify(true,'Images, 3D coastal map engine, landmarks and font are present');
     $geo = json_decode(file_get_contents($assets.'map/urbiztondo.geojson'), true, 512, JSON_THROW_ON_ERROR);
     $buildings = array_filter($geo['features'], fn($f)=>$f['properties']['kind']==='building');
     verify(count($buildings)>0, count($buildings).' building outlines');

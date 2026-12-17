@@ -37,5 +37,6 @@ The Tino and Maya avatars use the SUNDAN illustrated character board supplied in
 All assets load from this project. Retain the included license files.
 
 - [MapLibre GL JS 5.9.0](https://github.com/maplibre/maplibre-gl-js/tree/v5.9.0) JS and CSS. See [maplibre-LICENSE.txt](../public/assets/vendor/maplibre-LICENSE.txt).
+- [OpenFreeMap](https://openfreemap.org) / [OpenMapTiles](https://openmaptiles.org) packaged vector tiles (`public/assets/map-engine/map-data.js`) and [Noto Sans Regular](../public/assets/vendor/noto-sans-LICENSE.txt) (SIL Open Font License) covering San Juan & San Fernando, La Union (© OpenStreetMap contributors, ODbL 1.0).
 - [Lucide](https://lucide.dev/) 1.8.0 selected paths in `public/assets/js/icons.js`. See [lucide-LICENSE.txt](../public/assets/vendor/lucide-LICENSE.txt).
 - [DM Sans](https://fontsource.org/fonts/dm-sans) variable Latin WOFF2 supplied through @fontsource-variable/dm-sans 5.2.6. See [dm-sans-LICENSE.txt](../public/assets/vendor/dm-sans-LICENSE.txt).
