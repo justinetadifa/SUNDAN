@@ -95,7 +95,7 @@ export function nav(page, id) {
   ]
     .map(
       ([key, ico, name]) =>
-        `<a href="#${key === 'map' ? 'map/' + mapId : key}" class="${key}" ${active === key ? 'aria-current="page"' : ''} aria-label="${name}"><span>${i(ico, 23)}</span>${name}</a>`,
+        `<a href="#${key === 'map' ? 'map/' + mapId : key}" class="${key}" ${active === key ? 'aria-current="page"' : ''} aria-label="${name}"><span class="nav-ico">${i(ico, key === 'create' ? 20 : 21)}</span><span class="nav-label">${name}</span></a>`,
     )
     .join('');
 }
@@ -165,5 +165,5 @@ export function about() {
     <p>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a> · OpenFreeMap / OpenMapTiles · <a href="assets/map/urbiztondo.geojson" download>Local GeoJSON extract</a> · MapLibre GL JS · Noto Sans</p>
     <h3>San Juan photography</h3><p>Images used under the <a href="https://unsplash.com/license">Unsplash License</a>. Covers illustrate the destination and do not document a specific traveler’s visit.</p>
     <p><a href="https://unsplash.com/photos/tYuwRVWhQwg">Beng Ragon · San Juan</a><br><a href="https://unsplash.com/photos/DFTkT5O9DHk">Leandro De Torres · sunset</a> · <a href="https://unsplash.com/photos/uNp-1Vrwbgs">surfing</a> · <a href="https://unsplash.com/photos/ICKw-6Ebzwk">golden hour</a><br><a href="https://unsplash.com/photos/gplYnrE9UVk">David Aguilar · surf break</a></p>
-    <p>DM Sans · Lucide icons · Tino and Maya are fictional illustrated characters.</p></article>`;
+    <p>Inter · Lucide icons · Tino and Maya are fictional illustrated characters.</p></article>`;
 }

@@ -1299,7 +1299,7 @@ export function openMap(t, selected, plan) {
       zoom: lm.zoom || 17.7,
       pitch: is3d ? lm.pitch || 58 : 0,
       bearing: is3d ? lm.bearing ?? 22 : 0,
-      padding: { top: 64, bottom: 80, left: 20, right: rightPad },
+      padding: { top: 124, bottom: window.innerWidth < 960 ? 150 : 60, left: 20, right: rightPad },
       duration: motion ? 950 : 0,
       essential: true,
     });
@@ -1471,7 +1471,7 @@ export function openMap(t, selected, plan) {
         zoom: lm?.zoom || 17.6,
         pitch: is3d ? 58 : 0,
         bearing: is3d ? (lm?.bearing ?? 22) : 0,
-        padding: { top: 64, bottom: window.innerWidth < 960 ? 180 : 60, left: 20, right: 20 },
+        padding: { top: 124, bottom: window.innerWidth < 960 ? 180 : 60, left: 20, right: 20 },
         duration: motion,
         essential: true,
       });
@@ -1644,13 +1644,13 @@ export function openMap(t, selected, plan) {
       const fit = (duration = motion) => {
         stopGuidedTour();
         stopAutoOrbit();
-        const padBottom = window.innerWidth < 960 ? 220 : 120;
-        const padLeft = window.innerWidth >= 960 ? 390 : 48;
+        const padBottom = window.innerWidth < 960 ? 190 : 84;
+        const padLeft = window.innerWidth >= 960 ? 380 : 40;
         const bounds = positions.reduce((b, p) => b.extend(p), new ml.LngLatBounds(positions[0], positions[0]));
         if (positions.some(([lng, lat]) => lng !== positions[0][0] || lat !== positions[0][1])) {
           map.fitBounds(bounds, {
             maxZoom: 17.15,
-            padding: { top: 90, bottom: padBottom, left: padLeft, right: 72 },
+            padding: { top: 132, bottom: padBottom, left: padLeft, right: 64 },
             bearing: is3d ? 24 : 0,
             pitch: is3d ? 56 : 0,
             duration,

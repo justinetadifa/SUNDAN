@@ -41,7 +41,7 @@ try {
     $assets = __DIR__.'/../public/assets/';
     foreach (['images/sky.jpg','images/tide.jpg','images/dusk.jpg','images/surf.jpg','images/amber.jpg',
               'images/characters.png','images/avatar-tino.webp','images/avatar-maya.webp',
-              'vendor/maplibre-gl.css','vendor/maplibre-gl.js','vendor/dm-sans.woff2',
+              'vendor/maplibre-gl.css','vendor/maplibre-gl.js','vendor/inter.woff2','vendor/dm-sans.woff2',
               'map-engine/map-data.js','map-engine/city-buildings.js','map-engine/landmarks.js',
               'map-engine/sanjuan-landmarks.js','map-engine/living-city.js'] as $file) {
         if (!is_readable($assets.$file)) throw new RuntimeException('Missing '.$file);

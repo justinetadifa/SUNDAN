@@ -244,6 +244,7 @@ function render() {
   }
   window.scrollTo(0, 0);
   page.scrollTop = 0;
+  $('#nav')?.classList.toggle('scrolled', false);
 }
 
 function proof(id) {
@@ -585,6 +586,11 @@ document.addEventListener('submit', async (e) => {
 try {
   await refresh();
   window.addEventListener('hashchange', render);
+  window.addEventListener(
+    'scroll',
+    () => $('#nav')?.classList.toggle('scrolled', window.scrollY > 14),
+    { passive: true },
+  );
   render();
 } catch (error) {
   console.error(error);

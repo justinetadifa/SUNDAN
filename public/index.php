@@ -11,15 +11,15 @@ header("Content-Security-Policy: default-src 'self'; img-src 'self' blob: data: 
   <meta name="theme-color" content="#f4f5ef">
   <title>SUNDAN · San Juan, La Union</title>
   <link rel="icon" href="assets/images/wave.svg" type="image/svg+xml">
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/vendor/dm-sans.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/vendor/inter.woff2">
   <link rel="stylesheet" href="assets/css/colors.css">
   <link rel="stylesheet" href="assets/css/app.css">
   <script type="module" src="assets/js/app.js"></script>
 </head>
 <body>
   <div id="shell">
-    <main id="page"><div class="loading"><img width="50" src="assets/images/wave.svg" alt="">Opening SUNDAN…</div></main>
     <nav id="nav" aria-label="Main menu"></nav>
+    <main id="page"><div class="loading"><img width="50" src="assets/images/wave.svg" alt="">Opening SUNDAN…</div></main>
   </div>
   <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
   <div id="toast" role="status"></div>
